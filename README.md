@@ -213,6 +213,13 @@ All tools below are registered in v2.0.0 and visible under the `full` profile. S
 | `get_audio_status` | Poll Audio Overview state: `not_started`, `in_progress` or `ready`. |
 | `download_audio` | Save the most recent Audio Overview to `destination_dir`. Run `generate_audio` first if none exists. |
 
+### Account notebooks
+
+| Tool | Purpose |
+|---|---|
+| `list_account_notebooks` | List every notebook in the NotebookLM account (title, URL, source count, `owned`, and `library_id` if already in the local library). Optional `query` filter. |
+| `create_notebook` | Create a new empty notebook with a title; returns its `id` and `url`. |
+
 ### Library
 
 | Tool | Purpose |

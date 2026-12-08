@@ -11,6 +11,7 @@ import { notebookManagementTools } from "./definitions/notebook-management.js";
 import { sessionManagementTools } from "./definitions/session-management.js";
 import { systemTools } from "./definitions/system.js";
 import { sourceTools } from "./definitions/sources.js";
+import { accountNotebookTools } from "./definitions/account-notebooks.js";
 
 /**
  * Build Tool Definitions with NotebookLibrary context
@@ -25,6 +26,7 @@ export function buildToolDefinitions(library: NotebookLibrary): Tool[] {
   return [
     dynamicAskQuestionTool,
     ...notebookManagementTools,
+    ...accountNotebookTools,
     ...sessionManagementTools,
     ...systemTools,
     ...sourceTools,

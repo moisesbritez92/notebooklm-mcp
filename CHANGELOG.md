@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   found".
 - **`add_source` type `file`** — upload a local file (absolute path) through
   the dialog's file chooser. `type=url` also accepts YouTube links.
+- **`list_account_notebooks`** — every notebook in the NotebookLM account,
+  with ownership and the matching local-library id; and **`create_notebook`**,
+  which verifies the new title after a reload.
 - **`list_sources`** and **`remove_source`** tools. Removal locates the row by
   title (the list re-sorts while loading), verifies the confirmation dialog
   names the intended source, and refuses ambiguous matches.

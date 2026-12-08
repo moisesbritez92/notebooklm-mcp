@@ -272,6 +272,32 @@ export const Selectors = {
     ],
   },
 
+  /** NotebookLM home page (notebook list). Verified 2026-12. */
+  home: {
+    newNotebookButton: '[data-testid="new-notebook-button"] button',
+    /** "See all" link under the recent-notebooks grid. */
+    seeAllButton: ".see-all-button button",
+    /**
+     * Home tabs, in order All / My notebooks / Collections. "My notebooks"
+     * (index 1) is the only complete list (includes empty notebooks). The
+     * tabs carry no class or label of their own.
+     */
+    homeTabs: '[role="tab"]',
+    myNotebooksTabIndex: 1,
+    notebookCard: "project-button",
+    cardLink: 'a[href*="/notebook/"]',
+    cardTitle: ".project-button-title",
+    cardSubtitlePart: ".project-button-subtitle-part",
+    /** Subtitle part holding the source count ("36 sources"). */
+    cardSourcesPart: ".project-button-subtitle-part-sources",
+  },
+
+  /** Notebook page header. */
+  notebook: {
+    titleInput: "input.title-input",
+    titleLabel: ".title-label-inner",
+  },
+
   studio: {
     /**
      * "Audio Overview" entry control. As of the 2026-05 Studio layout this

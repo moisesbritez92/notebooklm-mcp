@@ -12,6 +12,7 @@
  * Based on the Python implementation from session_manager.py
  */
 
+import type { Page } from "patchright";
 import type { AuthManager } from "../auth/auth-manager.js";
 import { BrowserSession } from "./browser-session.js";
 import { SharedContextManager } from "./shared-context-manager.js";
@@ -151,6 +152,27 @@ export class SessionManager {
     } catch (error) {
       log.error(`❌ Failed to create session: ${error}`);
       throw error;
+    }
+  }
+
+  /**
+   * Run `fn` on a short-lived page of the shared browser context, for work
+   * that is not tied to one notebook (e.g. the account's notebook list).
+   * The page is always closed afterwards; sessions are unaffected.
+   */
+  async withScratchPage<T>(fn: (page: Page) => Promise<T>, overrideHeadless?: boolean): Promise<T> {
+    if (
+      overrideHeadless !== undefined &&
+      this.sharedContextManager.needsHeadlessModeChange(overrideHeadless)
+    ) {
+      await this.closeAllSessions();
+    }
+    const context = await this.sharedContextManager.getOrCreateContext(overrideHeadless);
+    const page = await context.newPage();
+    try {
+      return await fn(page);
+    } finally {
+      await page.close().catch(() => undefined);
     }
   }
 

@@ -81,6 +81,12 @@ notebook objects with an \`id\` field. That \`id\` feeds
 optional \`notebook_id\` argument on \`ask_question\` / \`add_source\` /
 audio tools.
 
+Those tools cover the *local library* only. \`list_account_notebooks\`
+lists every notebook in the user's NotebookLM account (with
+\`library_id\` when one is already in the library); pass its \`url\` as
+\`notebook_url\`, or register it with \`add_notebook\`.
+\`create_notebook\` makes a new empty notebook and returns its \`url\`.
+
 ## Session ID flow
 
 \`ask_question\` returns \`session_id\` on every call. Pass that same id
@@ -347,6 +353,18 @@ class NotebookLMMCPServer {
 
           case "cleanup_data":
             result = await this.toolHandlers.handleCleanupData(args as { confirm: boolean });
+            break;
+
+          case "list_account_notebooks":
+            result = await this.toolHandlers.handleListAccountNotebooks(
+              args as { query?: string; show_browser?: boolean }
+            );
+            break;
+
+          case "create_notebook":
+            result = await this.toolHandlers.handleCreateNotebook(
+              args as { title: string; show_browser?: boolean }
+            );
             break;
 
           case "list_sources":

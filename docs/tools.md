@@ -216,6 +216,28 @@ Run `generate_audio` first if no Audio Overview exists yet.
 
 ---
 
+## list_account_notebooks
+
+List the notebooks in the signed-in NotebookLM account — not just the local library. Read-only.
+
+| Name | Type | Required | Notes |
+|---|---|---|---|
+| `query` | string | no | Case-insensitive filter on the title. |
+| `show_browser` | boolean | no | |
+
+Each entry: `id` (UUID), `url`, `title`, `sourceCount`, `subtitle` (as shown, UI language), `owned` (false for notebooks shared with the user) and `library_id` (local library id, or null). The list merges the home page's "My notebooks" tab, which is complete, with the "All" view, which adds shared notebooks.
+
+## create_notebook
+
+Create a new, empty notebook and set its title. The title is verified after a page reload, so a returned success means it was saved.
+
+| Name | Type | Required | Notes |
+|---|---|---|---|
+| `title` | string | yes | |
+| `show_browser` | boolean | no | |
+
+Returns `{ id, url, title }`. Follow with `add_source` (`notebook_url: url`) and, to keep it, `add_notebook`.
+
 ## add_notebook
 
 Add a NotebookLM share-URL to the local library. The tool description enforces a confirmation workflow on the host agent — do not call without explicit user consent.

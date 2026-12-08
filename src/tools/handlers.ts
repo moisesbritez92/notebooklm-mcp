@@ -13,7 +13,14 @@ import type {
   NotebookEntry,
   UpdateNotebookInput,
 } from "../library/types.js";
+import {
+  createNotebook,
+  listAccountNotebooks,
+  notebookIdFromUrl,
+  type AccountNotebook,
+} from "../notebooklm/notebooks.js";
 import type { AddSourceResult, RemoveSourceResult, SourceEntry } from "../notebooklm/sources.js";
+import type { Page } from "patchright";
 import type { AudioGenerationResult, DownloadAudioResult } from "../notebooklm/audio.js";
 import { CONFIG, applyBrowserOptions, type BrowserOptions } from "../config.js";
 import { log } from "../utils/logger.js";
@@ -1029,6 +1036,70 @@ export class ToolHandlers {
     } finally {
       Object.assign(CONFIG, originalConfig);
     }
+  }
+
+  /**
+   * Run `fn` on a scratch page (not tied to a notebook) with the usual
+   * `show_browser` handling.
+   */
+  private async withScratchPage<T>(
+    toolName: string,
+    showBrowser: boolean | undefined,
+    fn: (page: Page) => Promise<T>
+  ): Promise<ToolResult<T>> {
+    const originalConfig = { ...CONFIG };
+    if (showBrowser !== undefined) {
+      Object.assign(CONFIG, applyBrowserOptions(undefined, showBrowser));
+    }
+    try {
+      return { success: true, data: await this.sessionManager.withScratchPage(fn, showBrowser) };
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      log.error(`❌ [TOOL] ${toolName} failed: ${msg}`);
+      return { success: false, error: msg };
+    } finally {
+      Object.assign(CONFIG, originalConfig);
+    }
+  }
+
+  /**
+   * Handle list_account_notebooks tool.
+   */
+  async handleListAccountNotebooks(args: { query?: string; show_browser?: boolean }): Promise<
+    ToolResult<{
+      count: number;
+      notebooks: Array<AccountNotebook & { library_id: string | null }>;
+    }>
+  > {
+    log.info(`🔧 [TOOL] list_account_notebooks called`);
+    return this.withScratchPage("list_account_notebooks", args.show_browser, async (page) => {
+      const libraryByUuid = new Map<string, string>();
+      for (const nb of this.library.listNotebooks()) {
+        const uuid = notebookIdFromUrl(nb.url);
+        if (uuid) libraryByUuid.set(uuid, nb.id);
+      }
+      const query = args.query?.trim().toLowerCase();
+      const notebooks = (await listAccountNotebooks(page))
+        .filter((nb) => !query || nb.title.toLowerCase().includes(query))
+        .map((nb) => ({ ...nb, library_id: libraryByUuid.get(nb.id) ?? null }));
+      return { count: notebooks.length, notebooks };
+    });
+  }
+
+  /**
+   * Handle create_notebook tool.
+   */
+  async handleCreateNotebook(args: {
+    title: string;
+    show_browser?: boolean;
+  }): Promise<ToolResult<{ id: string; url: string; title: string }>> {
+    log.info(`🔧 [TOOL] create_notebook called (title=${args.title})`);
+    if (!args.title?.trim()) {
+      return { success: false, error: "`title` is required." };
+    }
+    return this.withScratchPage("create_notebook", args.show_browser, (page) =>
+      createNotebook(page, args.title)
+    );
   }
 
   /**
