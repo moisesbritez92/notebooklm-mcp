@@ -18,7 +18,12 @@ import type { SharedContextManager } from "./shared-context-manager.js";
 import type { AuthManager } from "../auth/auth-manager.js";
 import { humanType, randomDelay } from "../utils/stealth-utils.js";
 import { snapshotAllResponses } from "../utils/page-utils.js";
-import { waitForStableAnswer, snapshotPriorAnswers } from "../notebooklm/chat.js";
+import {
+  waitForStableAnswer,
+  snapshotPriorAnswers,
+  countAnswerContainers,
+} from "../notebooklm/chat.js";
+import { Selectors, joinAlt } from "../notebooklm/selectors.js";
 import {
   extractCitations as extractCitationsFromPage,
   type SourceFormat,
@@ -389,7 +394,10 @@ export class BrowserSession {
       if (existingResponses.length === 0) {
         existingResponses = await snapshotAllResponses(page);
       }
-      log.success(`  ✅ Captured ${existingResponses.length} existing responses`);
+      const existingAnswerCount = await countAnswerContainers(page);
+      log.success(
+        `  ✅ Captured ${existingResponses.length} existing responses (${existingAnswerCount} answer containers)`
+      );
 
       // Find the chat input
       const inputSelector = await this.findChatInput();
@@ -410,10 +418,27 @@ export class BrowserSession {
       // Small pause before submitting
       await randomDelay(500, 1000);
 
-      // Submit the question (Enter key)
+      // Submit the question. Click the dedicated submit button when it's
+      // present and enabled — relying on the Enter key alone is fragile
+      // (it can be swallowed as a plain newline insert by the textarea
+      // without actually triggering Angular's submit handler, silently
+      // leaving the question unsent). Enter is kept as a fallback for
+      // layouts where the button isn't found.
       log.info(`  📤 Submitting question...`);
       await sendProgress?.("Submitting question...", 3, 5);
-      await page.keyboard.press("Enter");
+      const submitButton = page.locator(joinAlt(Selectors.chat.submitButton)).first();
+      let clickedSubmit = false;
+      try {
+        if (await submitButton.isVisible({ timeout: 1_000 })) {
+          await submitButton.click({ timeout: 2_000 });
+          clickedSubmit = true;
+        }
+      } catch {
+        clickedSubmit = false;
+      }
+      if (!clickedSubmit) {
+        await page.keyboard.press("Enter");
+      }
 
       // Small pause after submit
       await randomDelay(1000, 1500);
@@ -428,6 +453,7 @@ export class BrowserSession {
         timeoutMs: CONFIG.answerTimeoutMs,
         pollIntervalMs: 750,
         ignoreTexts: existingResponses,
+        minAnswerCount: existingAnswerCount,
       });
 
       if (!answer) {

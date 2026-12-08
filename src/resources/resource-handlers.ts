@@ -7,6 +7,7 @@ import {
 import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import type { NotebookLibrary } from "../library/notebook-library.js";
 import { log } from "../utils/logger.js";
+import { PromptHandlers } from "../prompts/prompt-handlers.js";
 
 /**
  * Handlers for MCP Resource-related requests
@@ -230,6 +231,10 @@ export class ResourceHandlers {
           if (uri === "notebooklm://library/{id}" && argument.name === "id") {
             const values = this.completeNotebookIds(argument.value);
             return this.buildCompletion(values);
+          }
+        } else if (ref.type === "ref/prompt") {
+          if (PromptHandlers.isNotebookArgument(ref.name, argument.name)) {
+            return this.buildCompletion(this.completeNotebookIds(argument.value));
           }
         }
       } catch (e) {

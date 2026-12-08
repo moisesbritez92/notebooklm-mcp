@@ -46,6 +46,17 @@ const CRITICAL_COOKIE_NAMES = [
   "__Secure-3PSID", // Secure variants
 ];
 
+/**
+ * Google renamed the NotebookLM host from notebooklm.google.com to
+ * notebook.google.com (2026). Accept both so old bookmarks/redirects
+ * and the current domain are both recognized as a successful login.
+ */
+const NOTEBOOKLM_HOSTS = ["https://notebook.google.com/", "https://notebooklm.google.com/"];
+
+function isNotebookLmUrl(url: string): boolean {
+  return NOTEBOOKLM_HOSTS.some((host) => url.startsWith(host));
+}
+
 export class AuthManager {
   private stateFilePath: string;
   private sessionFilePath: string;
@@ -275,12 +286,35 @@ export class AuthManager {
   // ============================================================================
 
   /**
+   * Scan every open page/tab in the context for one that has reached
+   * NotebookLM. Google's login flow (esp. WebAuthn/passkey challenges) can
+   * complete navigation in a different tab than the one we started from, so
+   * checking only the original `page` handle misses a successful login.
+   */
+  private findNotebookPage(context: BrowserContext): Page | null {
+    for (const p of context.pages()) {
+      try {
+        if (isNotebookLmUrl(p.url())) {
+          return p;
+        }
+      } catch {
+        continue;
+      }
+    }
+    return null;
+  }
+
+  /**
    * Perform interactive login
    * User will see a browser window and login manually
    *
-   * SIMPLE & RELIABLE: Just wait for URL to change to notebooklm.google.com
+   * SIMPLE & RELIABLE: Just wait for any tab's URL to change to notebooklm.google.com
    */
-  async performLogin(page: Page, sendProgress?: ProgressCallback): Promise<boolean> {
+  async performLogin(
+    page: Page,
+    context: BrowserContext,
+    sendProgress?: ProgressCallback
+  ): Promise<Page | null> {
     try {
       log.info("🌐 Opening Google login page...");
       log.warning("📝 Please login to your Google account");
@@ -305,7 +339,6 @@ export class AuthManager {
 
       for (let attempt = 0; attempt < maxAttempts; attempt++) {
         try {
-          const currentUrl = page.url();
           const elapsedSeconds = Math.floor(attempt * (checkIntervalMs / 1000));
 
           // Send progress every 10 seconds
@@ -319,18 +352,26 @@ export class AuthManager {
             );
           }
 
-          // ✅ SIMPLE: Check if we're on NotebookLM (any path!)
-          if (currentUrl.startsWith("https://notebooklm.google.com/")) {
+          // ✅ Check every open tab (any path!) — not just the original one
+          const matchedPage = this.findNotebookPage(context);
+          if (matchedPage) {
             await sendProgress?.("Login successful! NotebookLM detected!", 9, 10);
             log.success("✅ Login successful! NotebookLM URL detected.");
-            log.success(`✅ Current URL: ${currentUrl}`);
+            log.success(`✅ Current URL: ${matchedPage.url()}`);
 
             // Short wait to ensure page is loaded
-            await page.waitForTimeout(2000);
-            return true;
+            await matchedPage.waitForTimeout(2000);
+            return matchedPage;
           }
 
           // Still on accounts.google.com - log periodically
+          const currentUrl = (() => {
+            try {
+              return page.url();
+            } catch {
+              return "";
+            }
+          })();
           if (currentUrl.includes("accounts.google.com") && attempt % 30 === 0 && attempt > 0) {
             log.warning(`⏳ Still waiting... (${elapsedSeconds}s elapsed)`);
           }
@@ -342,20 +383,25 @@ export class AuthManager {
         }
       }
 
-      // Timeout reached - final check
-      const currentUrl = page.url();
-      if (currentUrl.startsWith("https://notebooklm.google.com/")) {
+      // Timeout reached - final check across all tabs
+      const finalMatch = this.findNotebookPage(context);
+      if (finalMatch) {
         await sendProgress?.("Login successful (detected on timeout check)!", 9, 10);
         log.success("✅ Login successful (detected on timeout check)");
-        return true;
+        return finalMatch;
       }
 
       log.error("❌ Login verification failed - timeout reached");
-      log.warning(`Current URL: ${currentUrl}`);
-      return false;
+      log.warning(
+        `Open tabs: ${context
+          .pages()
+          .map((p) => p.url())
+          .join(", ")}`
+      );
+      return null;
     } catch (error) {
       log.error(`❌ Login failed: ${error}`);
-      return false;
+      return null;
     }
   }
 
@@ -399,7 +445,7 @@ export class AuthManager {
 
     // Already on NotebookLM?
     log.info("  🔍 Checking if already authenticated...");
-    if (await this.waitForNotebook(page, CONFIG.autoLoginTimeoutMs)) {
+    if (await this.waitForNotebook(page, CONFIG.autoLoginTimeoutMs, context)) {
       log.success("✅ Already authenticated");
       await this.saveBrowserState(context, page);
       return true;
@@ -411,7 +457,7 @@ export class AuthManager {
     log.info("  🔍 Checking for account chooser...");
     if (await this.handleAccountChooser(page, email)) {
       log.success("  ✅ Account selected from chooser");
-      if (await this.waitForNotebook(page, CONFIG.autoLoginTimeoutMs)) {
+      if (await this.waitForNotebook(page, CONFIG.autoLoginTimeoutMs, context)) {
         log.success("✅ Automatic login successful");
         await this.saveBrowserState(context, page);
         return true;
@@ -421,7 +467,7 @@ export class AuthManager {
     // Email step
     log.info("  📧 Entering email address...");
     if (!(await this.fillIdentifier(page, email))) {
-      if (await this.waitForNotebook(page, CONFIG.autoLoginTimeoutMs)) {
+      if (await this.waitForNotebook(page, CONFIG.autoLoginTimeoutMs, context)) {
         log.success("✅ Automatic login successful");
         await this.saveBrowserState(context, page);
         return true;
@@ -456,7 +502,7 @@ export class AuthManager {
     // Wait for Google redirect after login
     log.info("  🔄 Waiting for Google redirect to NotebookLM...");
 
-    if (await this.waitForRedirectAfterLogin(page, deadline)) {
+    if (await this.waitForRedirectAfterLogin(page, deadline, context)) {
       log.success("✅ Automatic login successful");
       await this.saveBrowserState(context, page);
       return true;
@@ -491,7 +537,10 @@ export class AuthManager {
       } else {
         log.error(`  ❌ Stuck on Google accounts page: ${currentUrl.slice(0, 80)}...`);
       }
-    } else if (currentUrl.includes("notebooklm.google.com")) {
+    } else if (
+      currentUrl.includes("notebook.google.com") ||
+      currentUrl.includes("notebooklm.google.com")
+    ) {
       log.warning("  ⚠️  Reached NotebookLM but couldn't detect successful login");
       log.info("  💡 This might be a timing issue - try again");
     } else {
@@ -511,18 +560,24 @@ export class AuthManager {
    * Just checks if URL changes to notebooklm.google.com - no complex UI element searching!
    * Matches the simplified approach used in performLogin().
    */
-  private async waitForRedirectAfterLogin(page: Page, deadline: number): Promise<boolean> {
+  private async waitForRedirectAfterLogin(
+    page: Page,
+    deadline: number,
+    context?: BrowserContext
+  ): Promise<boolean> {
     log.info("    ⏳ Waiting for redirect to NotebookLM...");
 
     while (Date.now() < deadline) {
       try {
-        const currentUrl = page.url();
+        // Check every open tab, not just the original one
+        const matchedPage = context ? this.findNotebookPage(context) : null;
+        const currentUrl = matchedPage ? matchedPage.url() : page.url();
 
         // Simple check: Are we on NotebookLM?
-        if (currentUrl.startsWith("https://notebooklm.google.com/")) {
+        if (isNotebookLmUrl(currentUrl)) {
           log.success("    ✅ NotebookLM URL detected!");
           // Short wait to ensure page is loaded
-          await page.waitForTimeout(2000);
+          await (matchedPage ?? page).waitForTimeout(2000);
           return true;
         }
       } catch {
@@ -542,15 +597,20 @@ export class AuthManager {
    * Just checks if URL starts with notebooklm.google.com - no complex UI element searching!
    * Matches the simplified approach used in performLogin().
    */
-  private async waitForNotebook(page: Page, timeoutMs: number): Promise<boolean> {
+  private async waitForNotebook(
+    page: Page,
+    timeoutMs: number,
+    context?: BrowserContext
+  ): Promise<boolean> {
     const endTime = Date.now() + timeoutMs;
 
     while (Date.now() < endTime) {
       try {
-        const currentUrl = page.url();
+        // Check every open tab, not just the original one
+        const currentUrl = context ? (this.findNotebookPage(context)?.url() ?? "") : page.url();
 
         // Simple check: Are we on NotebookLM?
-        if (currentUrl.startsWith("https://notebooklm.google.com/")) {
+        if (isNotebookLmUrl(currentUrl)) {
           log.success("  ✅ NotebookLM URL detected");
           return true;
         }
@@ -964,13 +1024,14 @@ export class AuthManager {
       const page = pages.length > 0 ? pages[0] : await context.newPage();
 
       // Perform login with progress updates
-      const loginSuccess = await this.performLogin(page, sendProgress);
+      const matchedPage = await this.performLogin(page, context, sendProgress);
+      const loginSuccess = matchedPage !== null;
 
-      if (loginSuccess) {
+      if (loginSuccess && matchedPage) {
         // ✅ Save browser state to state.json (for validation & backup)
         // Chrome ALSO saves everything to the persistent profile automatically!
         await sendProgress?.("Saving authentication state...", 9, 10);
-        await this.saveBrowserState(context, page);
+        await this.saveBrowserState(context, matchedPage);
         log.success("✅ Setup complete - authentication saved to:");
         log.success(`  📄 State file: ${this.stateFilePath}`);
         log.success(`  📁 Chrome profile: ${CONFIG.chromeProfileDir}`);

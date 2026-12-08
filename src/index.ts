@@ -41,6 +41,7 @@ import { SessionManager } from "./session/session-manager.js";
 import { NotebookLibrary } from "./library/notebook-library.js";
 import { ToolHandlers, buildToolDefinitions } from "./tools/index.js";
 import { ResourceHandlers } from "./resources/resource-handlers.js";
+import { PromptHandlers } from "./prompts/prompt-handlers.js";
 import { SettingsManager } from "./utils/settings-manager.js";
 import { CliHandler } from "./utils/cli-handler.js";
 import { CONFIG, ensureDirectories } from "./config.js";
@@ -145,6 +146,7 @@ class NotebookLMMCPServer {
   private library: NotebookLibrary;
   private toolHandlers: ToolHandlers;
   private resourceHandlers: ResourceHandlers;
+  private promptHandlers: PromptHandlers;
   private settingsManager: SettingsManager;
   private toolDefinitions: Tool[];
 
@@ -180,6 +182,7 @@ class NotebookLMMCPServer {
     // Initialize handlers
     this.toolHandlers = new ToolHandlers(this.sessionManager, this.authManager, this.library);
     this.resourceHandlers = new ResourceHandlers(this.library);
+    this.promptHandlers = new PromptHandlers(this.library);
 
     // Build and Filter tool definitions
     const allTools = buildToolDefinitions(this.library) as Tool[];
@@ -203,6 +206,7 @@ class NotebookLMMCPServer {
   private setupHandlers(): void {
     // Register Resource Handlers (Resources, Templates, Completions)
     this.resourceHandlers.registerHandlers(this.server);
+    this.promptHandlers.registerHandlers(this.server);
 
     // List available tools
     this.server.setRequestHandler(ListToolsRequestSchema, async () => {

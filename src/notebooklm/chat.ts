@@ -172,21 +172,34 @@ const RATE_LIMIT_MESSAGES = [
   "1日あたりの上限に達しました",
 ];
 
+/**
+ * Loading placeholders and system notices are short single-sentence strings.
+ * Matching their snippets inside a long text would misclassify real answers
+ * that merely *mention* a word like "loading" or "an error occurred" — a
+ * placeholder match then loops until timeout, an error match returns a
+ * half-streamed answer. Only texts up to these lengths are classified.
+ */
+const PLACEHOLDER_MAX_LENGTH = 80;
+const NOTICE_MAX_LENGTH = 200;
+
 function isPlaceholder(text: string): boolean {
+  if (text.length > PLACEHOLDER_MAX_LENGTH) return false;
   const lower = text.toLowerCase();
   if (PLACEHOLDER_SNIPPETS.some((s) => lower.includes(s))) return true;
-  // Short text ending with "..." is almost certainly a loading indicator;
-  // real responses run well past 50 chars.
-  if (text.length < 50 && text.trim().endsWith("...")) return true;
+  // Short text ending with "..." / "…" is almost certainly a loading indicator.
+  const trimmed = text.trim();
+  if (text.length < 50 && (trimmed.endsWith("...") || trimmed.endsWith("…"))) return true;
   return false;
 }
 
 function isErrorMessage(text: string): boolean {
+  if (text.length > NOTICE_MAX_LENGTH) return false;
   const lower = text.toLowerCase();
   return ERROR_SNIPPETS.some((s) => lower.includes(s));
 }
 
 function isRateLimitText(text: string): boolean {
+  if (text.length > NOTICE_MAX_LENGTH) return false;
   const lower = text.toLowerCase();
   return RATE_LIMIT_MESSAGES.some((s) => lower.includes(s));
 }
@@ -202,6 +215,14 @@ export interface AskOptions {
   ignoreTexts?: string[];
   /** How many consecutive identical polls count as "answer settled". Default 3. */
   stablePolls?: number;
+  /**
+   * Answer-container count *before* the question was submitted (see
+   * `countAnswerContainers`). When set, no candidate is considered — even if
+   * its text passes the `ignoreTexts`/echo filters — until the live
+   * container count exceeds this value. Prevents locking onto a
+   * pre-existing turn that `ignoreTexts` failed to capture.
+   */
+  minAnswerCount?: number;
 }
 
 /**
@@ -215,6 +236,20 @@ export async function snapshotPriorAnswers(page: Page): Promise<string[]> {
     .allInnerTexts()
     .then((texts) => texts.map((t) => t.trim()).filter(Boolean))
     .catch(() => []);
+}
+
+/**
+ * Count answer-turn containers currently in the DOM. Used as a structural
+ * guard (issue: stale-answer lock-on) so `waitForStableAnswer` never accepts
+ * a turn that existed *before* the question was submitted, even if the
+ * text-based `ignoreTexts` snapshot missed it (e.g. chat history hadn't
+ * finished rendering yet when the snapshot ran).
+ */
+export async function countAnswerContainers(page: Page): Promise<number> {
+  return page
+    .locator(Selectors.chat.answerContainer)
+    .count()
+    .catch(() => 0);
 }
 
 /**
@@ -234,11 +269,16 @@ export async function waitForStableAnswer(
     pollIntervalMs = 750,
     ignoreTexts = [],
     stablePolls = 3,
+    minAnswerCount,
   } = options;
 
   const deadline = Date.now() + timeoutMs;
-  const echoLower = question.trim().toLowerCase();
-  const ignoreSet = new Set(ignoreTexts.map((t) => t.trim()).filter(Boolean));
+  const echoLower = sanitizeAnswer(question).toLowerCase();
+  // Candidates are sanitised before comparison (see readNewAnswer), so the
+  // prior-answer snapshot must be normalised the same way — otherwise a prior
+  // turn with a leaked icon label (a lone "more_vert" line) never matches
+  // and is mistaken for the new answer.
+  const ignoreSet = new Set(ignoreTexts.map((t) => sanitizeAnswer(t)).filter(Boolean));
   // Hard ceiling on poll iterations defends against pathological
   // pollIntervalMs values combined with zombie-page sleep returns (issue #16).
   const maxPolls = Math.max(8, Math.ceil(timeoutMs / Math.max(50, pollIntervalMs)) + 4);
@@ -256,44 +296,62 @@ export async function waitForStableAnswer(
       throw new Error("Browser page unresponsive: health check timed out");
     }
 
+    // Structural guard: don't even look at candidate text until a genuinely
+    // new answer container has appeared. Without this, a pre-existing turn
+    // that `ignoreTexts` failed to capture (snapshot ran before the chat
+    // history finished rendering) reads as "stable" on the very first polls
+    // and gets returned as if it were the fresh answer.
+    if (minAnswerCount !== undefined) {
+      const currentCount = await countAnswerContainers(page);
+      if (currentCount <= minAnswerCount) {
+        await safeSleep(page, pollIntervalMs);
+        continue;
+      }
+    }
+
+    // Pick the candidate by CONTENT DIFF against what existed before the
+    // question was submitted, not by DOM position (`:last-child`/`.last()`).
+    // Positional lookup silently breaks if NotebookLM ever prepends new
+    // turns instead of appending them (or renders a pinned/auto-generated
+    // note as a `.to-user-container`) — in that layout the "last" element
+    // never changes no matter how many real turns get added, so every call
+    // returns the same stale text forever. Diffing the full text set against
+    // `ignoreTexts` is layout-agnostic: whatever text appears that wasn't
+    // there before IS the new turn, regardless of where it sits in the DOM.
     let candidate: string | null = null;
     try {
-      candidate = await readLatestAnswer(page);
+      candidate = await readNewAnswer(page, ignoreSet, echoLower);
     } catch (err) {
       if (isRecoverable(err)) throw err;
       // Non-fatal extraction blip — try again next tick.
     }
 
     if (candidate) {
-      const isEcho = candidate.toLowerCase() === echoLower;
-      const isPrior = ignoreSet.has(candidate);
+      // Loading placeholders ("Parsing the data…", "Thinking…", …) are
+      // stable while Gemini is still working — the old code locked on to
+      // them and returned them as the final answer. Filter them out.
+      if (isPlaceholder(candidate)) {
+        stableStreak = 0;
+        lastSeen = null;
+        await safeSleep(page, Math.min(pollIntervalMs, 400));
+        continue;
+      }
 
-      if (!isEcho && !isPrior) {
-        // Loading placeholders ("Parsing the data…", "Thinking…", …) are
-        // stable while Gemini is still working — the old code locked on to
-        // them and returned them as the final answer. Filter them out.
-        if (isPlaceholder(candidate)) {
-          stableStreak = 0;
-          lastSeen = null;
-          await safeSleep(page, Math.min(pollIntervalMs, 400));
-          continue;
-        }
+      // Hard errors and rate-limit notices never grow, so they settle after
+      // two identical polls instead of `stablePolls`. They are not returned
+      // on first sight: an early streaming chunk of a real answer can quote
+      // the same phrase ("…logs 'an error occurred' and…") and would be
+      // returned truncated.
+      const isNotice = isErrorMessage(candidate) || isRateLimitText(candidate);
 
-        // Hard errors and rate-limit messages can be returned immediately —
-        // there is no "stable" follow-up text coming.
-        if (isErrorMessage(candidate) || isRateLimitText(candidate)) {
+      if (candidate === lastSeen) {
+        stableStreak++;
+        if (stableStreak >= (isNotice ? Math.min(2, stablePolls) : stablePolls)) {
           return candidate;
         }
-
-        if (candidate === lastSeen) {
-          stableStreak++;
-          if (stableStreak >= stablePolls) {
-            return candidate;
-          }
-        } else {
-          lastSeen = candidate;
-          stableStreak = 1;
-        }
+      } else {
+        lastSeen = candidate;
+        stableStreak = 1;
       }
     }
 
@@ -304,20 +362,32 @@ export async function waitForStableAnswer(
 }
 
 /**
- * Read the latest answer container's text and strip UI-control leakage.
- * Uses `:last-child` so we always target the most recent turn.
+ * Read every visible answer text and return whichever one is genuinely new
+ * (absent from `ignoreSet`, and not an echo of the question itself). When
+ * more than one qualifies, the last one in DOM order wins — this only
+ * happens if multiple turns landed between polls, so "last" is still a
+ * reasonable tie-breaker even though it's no longer load-bearing for the
+ * common case (see `waitForStableAnswer` for why position alone isn't
+ * trusted anymore).
  */
-async function readLatestAnswer(page: Page): Promise<string | null> {
+async function readNewAnswer(
+  page: Page,
+  ignoreSet: Set<string>,
+  echoLower: string
+): Promise<string | null> {
+  let allTexts: string[];
   try {
-    const raw = await page
-      .locator(Selectors.chat.latestAnswerText)
-      .last()
-      .innerText({ timeout: 2_000 });
-    const cleaned = sanitizeAnswer(raw);
-    return cleaned.length > 0 ? cleaned : null;
+    allTexts = await page
+      .locator(Selectors.chat.answerText)
+      .allInnerTexts()
+      .then((texts) => texts.map((t) => sanitizeAnswer(t)).filter(Boolean));
   } catch {
     return null;
   }
+
+  const fresh = allTexts.filter((t) => !ignoreSet.has(t) && t.toLowerCase() !== echoLower);
+
+  return fresh.length > 0 ? fresh[fresh.length - 1] : null;
 }
 
 /**
