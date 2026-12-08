@@ -35,11 +35,13 @@ const sharedNotebookTargeting = {
 export const addSourceTool: Tool = {
   name: "add_source",
   description:
-    "Ingest a source into a NotebookLM notebook. Supports two source types " +
-    "in v2.0:\n" +
-    "  • `url` — NotebookLM crawls and indexes a website\n" +
-    "  • `text` — paste raw text (treated as a copied document)\n\n" +
-    "File / YouTube / Google-Drive uploads are not yet implemented.\n\n" +
+    "Ingest a source into a NotebookLM notebook. Source types:\n" +
+    "  • `url` — a website or YouTube link; NotebookLM crawls or transcribes it\n" +
+    "  • `text` — paste raw text (treated as a copied document)\n" +
+    "  • `file` — upload a local file (PDF, Markdown, TXT, DOCX, audio, " +
+    "images, …); `content` is its absolute path. The file is uploaded to " +
+    "the user's Google account.\n\n" +
+    "Google-Drive imports are not implemented.\n\n" +
     "Returns `sourceCountBefore`/`sourceCountAfter` so the caller can verify " +
     "the new source landed. Call once per source — multiple sources require " +
     "multiple calls. NotebookLM finishes indexing within 5–30 seconds; " +
@@ -53,16 +55,18 @@ export const addSourceTool: Tool = {
     properties: {
       type: {
         type: "string",
-        enum: ["url", "text"],
+        enum: ["url", "text", "file"],
         description:
-          "`url` crawls the supplied website; `text` ingests `content` " +
-          "verbatim as a copied document.",
+          "`url` crawls the supplied website or YouTube video; `text` ingests " +
+          "`content` verbatim as a copied document; `file` uploads the local " +
+          "file at the absolute path in `content`.",
       },
       content: {
         type: "string",
         description:
           "When `type=url`: a fully-qualified URL (https://…). " +
-          "When `type=text`: the raw text body (any length up to NotebookLM's per-source word limit, ~500 k for free tier).",
+          "When `type=text`: the raw text body (any length up to NotebookLM's per-source word limit, ~500 k for free tier). " +
+          "When `type=file`: absolute path of the local file, e.g. `C:\\docs\\paper.pdf` or `/home/me/paper.pdf`.",
       },
       title: {
         type: "string",
@@ -212,8 +216,72 @@ export const downloadAudioTool: Tool = {
   },
 };
 
+export const listSourcesTool: Tool = {
+  name: "list_sources",
+  description:
+    "List the sources of a NotebookLM notebook as shown in its sidebar: " +
+    "`index` (1-based), `title` (NotebookLM truncates long titles with " +
+    '"…"), `icon` (type hint such as `markdown`, `picture_as_pdf`, ' +
+    "`description` for pasted text; empty for web pages) and `selected` " +
+    "(whether the source is included in chat answers). Pasted-text entries " +
+    "and saved notes appear in the same list.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      show_browser: {
+        type: "boolean",
+        description: "Show the browser window for debugging. Default: false.",
+      },
+      ...sharedNotebookTargeting,
+    },
+  },
+  annotations: {
+    title: "List notebook sources",
+    readOnlyHint: true,
+    openWorldHint: true,
+  },
+};
+
+export const removeSourceTool: Tool = {
+  name: "remove_source",
+  description:
+    "Permanently delete one source from a NotebookLM notebook. This cannot " +
+    "be undone — confirm with the user which source to delete first.\n\n" +
+    "Identify the source by `index` and/or `title` from `list_sources`. A " +
+    "`title` must match exactly one source (exact match, else unique " +
+    "substring); ambiguous matches are refused and list the candidates. " +
+    "Passing both `index` and `title` deletes only if they agree.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      title: {
+        type: "string",
+        description: "Title of the source, or a part of it that matches exactly one source.",
+      },
+      index: {
+        type: "number",
+        description: "1-based position from `list_sources`.",
+      },
+      show_browser: {
+        type: "boolean",
+        description: "Show the browser window for debugging. Default: false.",
+      },
+      ...sharedNotebookTargeting,
+    },
+  },
+  annotations: {
+    title: "Remove source from notebook",
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: false,
+    openWorldHint: true,
+  },
+};
+
 export const sourceTools: Tool[] = [
   addSourceTool,
+  listSourcesTool,
+  removeSourceTool,
   generateAudioTool,
   getAudioStatusTool,
   downloadAudioTool,

@@ -24,13 +24,19 @@
  *      first.
  *
  * Last verified: 2026-05 against the live notebooklm.google.com layout
- * (DE, EN locales).
+ * (DE, EN locales); sources + chat submit re-verified 2026-12 against the
+ * "Gemini Notebook" layout on notebook.google.com (ES locale).
  */
 
 export const Selectors = {
   chat: {
     answerContainer: ".to-user-container",
     answerText: ".to-user-container .message-text-content",
+    /**
+     * Gemini's collapsible reasoning block ("Thoughts"), rendered *inside*
+     * `answerText` since the 2026-12 layout. Excluded from extracted text.
+     */
+    thinkingBlock: "thinking-chain-view, .thinking-chain",
     /**
      * Chat textarea. The class is shared across locales; aria-labels are a
      * fallback for older builds where the class was different.
@@ -55,6 +61,10 @@ export const Selectors = {
      * anchor on `.submit-button` to avoid distractor matches.
      */
     submitButton: [
+      // 2026-12 "Gemini Notebook" layout: the class/testid sit on an
+      // <nb-icon-button> wrapper around the real <button>.
+      '[data-testid="chat-submit-button"] button',
+      ".submit-button button",
       "button.submit-button",
       'button.submit-button[aria-label*="send" i]',
       'button.submit-button[aria-label*="senden" i]',
@@ -95,6 +105,8 @@ export const Selectors = {
 
   citations: {
     button: [
+      // 2026-12 layout.
+      "button.citation-tooltip-panel",
       "button.citation-marker",
       "button.xap-inline-dialog.citation-marker",
       "button[data-citation]",
@@ -111,6 +123,19 @@ export const Selectors = {
      * class — verified across all observed locales.
      */
     sourceContainer: ".single-source-container",
+    /** Row title lives in the stretched button's aria-label (UI-truncated with "…"). */
+    sourceRowTitle: ".source-stretched-button",
+    /** Material-Symbols name of the row's type icon (`markdown`, `description`, …). */
+    sourceRowIcon: ".source-item-source-icon",
+    /** Checkbox that includes / excludes the source from chat context. */
+    sourceRowCheckbox: 'input[type="checkbox"]',
+    sourceRowMoreButton: '[data-testid="source-item-more-button"]',
+    /** "Delete source" / "Eliminar fuente" entry in the row's more-menu. */
+    sourceMenuDelete: '.mat-mdc-menu-panel .more-menu-button:has(mat-icon:text-is("delete"))',
+    /** Confirm button of the "Delete <name>?" dialog (Cancel is a plain text button). */
+    deleteConfirm: "mat-dialog-container button.mat-tonal-button",
+    /** Heading of that dialog; contains the source's full name. */
+    deleteDialogTitle: "#dialog-title, .header-title, h2",
     /**
      * "X Quellen" / "X sources" header text. Numeric so we read the count
      * via regex on the visible text. Independent of sidebar collapse state.
@@ -121,6 +146,8 @@ export const Selectors = {
      * agnostic; aria-labels listed for older builds without the class.
      */
     addButton: [
+      // 2026-12 layout: `.add-source-button` is an <nb-button> wrapper.
+      ".add-source-button button",
       "button.add-source-button",
       'button[aria-label="Add source"]',
       'button[aria-label*="add source" i]',
@@ -139,15 +166,21 @@ export const Selectors = {
      * animation class and resistant to Material-UI version bumps. Avoid
      * `.cdk-overlay-pane` (matches every dropdown / emoji picker / menu).
      */
-    overlayPane: '[role="dialog"]',
-    overlayInput: '[role="dialog"] input[type="text"]:not([readonly])',
-    overlayTextarea: '[role="dialog"] textarea',
+    overlayPane: "mat-dialog-container",
+    overlayInput: 'mat-dialog-container input[type="text"]:not([readonly])',
+    overlayTextarea: "mat-dialog-container textarea",
+    /** URL form textarea; accepts one or more links (one per line). */
+    urlTextarea: 'mat-dialog-container textarea[formcontrolname="urls"]',
     /**
      * Source-type buttons in the Add-source overlay. Google ships them
      * *without* aria-labels — the only stable, language-agnostic anchor is
      * the Material-Symbols icon name baked into a `<mat-icon>` text node.
      */
     sourceTypeUrl: [
+      // 2026-12 layout: `.source-action-button`; the URL button carries both
+      // `link_2` and `video_youtube` icons (YouTube links use the same form).
+      'button.source-action-button:has(mat-icon:text-is("link_2"))',
+      'button.source-action-button:has(mat-icon:text-is("link"))',
       // Icon-anchored (language-free) — primary path.
       "button.drop-zone-icon-button:has(mat-icon.youtube-icon)",
       'button.drop-zone-icon-button:has(mat-icon:text-is("link"))',
@@ -163,6 +196,7 @@ export const Selectors = {
       'span:has-text("URL")',
     ],
     sourceTypeText: [
+      'button.source-action-button:has(mat-icon:text-is("content_paste"))',
       // Icon-anchored (language-free) — primary path.
       'button.drop-zone-icon-button:has(mat-icon:text-is("content_paste"))',
       // Visible-text fallbacks for major locales.
@@ -183,7 +217,8 @@ export const Selectors = {
       'button.drop-zone-icon-button:has(mat-icon:text-is("video_youtube"))',
     ],
     sourceTypeFile: [
-      'input[type="file"]',
+      // Opens the native file chooser; the <input type=file> is created on click.
+      'button.source-action-button:has(mat-icon:text-is("upload"))',
       'button.drop-zone-icon-button:has(mat-icon:text-is("upload"))',
       'button.drop-zone-icon-button:has-text("Dateien hochladen")',
       'button.drop-zone-icon-button:has-text("Upload sources")',
@@ -199,6 +234,9 @@ export const Selectors = {
      * visible-text variants are fallbacks for older builds.
      */
     insertConfirm: [
+      // 2026-12 layout: the primary action is an unelevated button. Menu
+      // triggers ("Web", "Fast Research") share the class, so exclude them.
+      "button.mdc-button--unelevated:not(.mat-mdc-menu-trigger)",
       // Class-anchored (language-free).
       'button.mdc-button--raised:has-text("Insert")',
       'button.mat-flat-button:has-text("Insert")',

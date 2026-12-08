@@ -206,8 +206,11 @@ All tools below are registered in v2.0.0 and visible under the `full` profile. S
 
 | Tool | Purpose |
 |---|---|
-| `add_source` | Add a source to a notebook. v2 supports `type=url` (web crawl) and `type=text` (paste). Returns source counts before/after. |
-| `generate_audio` | Generate an Audio Overview. Optional `custom_prompt`, `timeout_ms` (default 600 000 ms). |
+| `add_source` | Add a source to a notebook: `type=url` (website or YouTube), `type=text` (paste) or `type=file` (local file, absolute path). Returns source counts before/after. |
+| `list_sources` | List a notebook's sources: index, title, type icon, and whether each is included in chat. |
+| `remove_source` | Delete one source by `title` and/or `index`. Refuses ambiguous matches and checks the confirmation dialog names the right source. Destructive. |
+| `generate_audio` | Start an Audio Overview (non-blocking by default). Optional `custom_prompt`, `wait_for_completion`, `timeout_ms`. |
+| `get_audio_status` | Poll Audio Overview state: `not_started`, `in_progress` or `ready`. |
 | `download_audio` | Save the most recent Audio Overview to `destination_dir`. Run `generate_audio` first if none exists. |
 
 ### Library

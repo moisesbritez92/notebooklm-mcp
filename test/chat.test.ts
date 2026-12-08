@@ -36,7 +36,9 @@ class FakePage {
 
   locator(selector: string) {
     return {
-      allInnerTexts: async () => {
+      // readAnswerTexts runs its extractor in the page; here the frame's
+      // texts stand in for its output.
+      evaluateAll: async () => {
         assert.equal(selector, Selectors.chat.answerText);
         return [...this.frame.texts];
       },
@@ -105,6 +107,14 @@ test("ignores prior answers whose raw text contains UI-icon leaks", async () => 
     ...FAST,
     ignoreTexts: [old],
   });
+  assert.equal(answer, LONG_ANSWER);
+});
+
+test("returns a new answer whose text is identical to a prior answer", async () => {
+  // Same question asked twice in one session → same answer text. The new
+  // turn must still be detected (it is a second occurrence of the text).
+  const waiting = Array.from({ length: 4 }, () => ({ texts: [LONG_ANSWER] }));
+  const answer = await ask([...waiting, { texts: [LONG_ANSWER, LONG_ANSWER] }], { timeoutMs: 500 });
   assert.equal(answer, LONG_ANSWER);
 });
 

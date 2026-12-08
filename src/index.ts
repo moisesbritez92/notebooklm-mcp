@@ -91,7 +91,9 @@ clears chat history (same id), \`close_session\` ends a session.
 
 ## Source ingestion (multi-source)
 
-Call \`add_source\` once per source — text snippets and URLs are supported.
+Call \`add_source\` once per source — URLs (including YouTube), pasted text and
+local files (absolute path) are supported. \`list_sources\` shows what a
+notebook contains; \`remove_source\` deletes one (confirm with the user first).
 NotebookLM crawls/indexes each source asynchronously; new sources are
 typically queryable within 5–30 seconds after \`add_source\` succeeds.
 
@@ -347,10 +349,34 @@ class NotebookLMMCPServer {
             result = await this.toolHandlers.handleCleanupData(args as { confirm: boolean });
             break;
 
+          case "list_sources":
+            result = await this.toolHandlers.handleListSources(
+              args as {
+                session_id?: string;
+                notebook_id?: string;
+                notebook_url?: string;
+                show_browser?: boolean;
+              }
+            );
+            break;
+
+          case "remove_source":
+            result = await this.toolHandlers.handleRemoveSource(
+              args as {
+                title?: string;
+                index?: number;
+                session_id?: string;
+                notebook_id?: string;
+                notebook_url?: string;
+                show_browser?: boolean;
+              }
+            );
+            break;
+
           case "add_source":
             result = await this.toolHandlers.handleAddSource(
               args as {
-                type: "url" | "text";
+                type: "url" | "text" | "file";
                 content: string;
                 title?: string;
                 session_id?: string;

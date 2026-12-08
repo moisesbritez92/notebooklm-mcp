@@ -31,8 +31,13 @@ import {
 } from "../notebooklm/citations.js";
 import {
   addSource as addSourceToPage,
+  listSources as listSourcesOnPage,
+  removeSource as removeSourceOnPage,
   type AddSourceInput,
   type AddSourceResult,
+  type RemoveSourceInput,
+  type RemoveSourceResult,
+  type SourceEntry,
 } from "../notebooklm/sources.js";
 import {
   generateAudioOverview as generateAudioOnPage,
@@ -517,6 +522,22 @@ export class BrowserSession {
       await this.init();
     }
     return await addSourceToPage(this.page!, input);
+  }
+
+  /** Read the notebook's sidebar source list. */
+  async listSources(): Promise<SourceEntry[]> {
+    if (!this.initialized || !this.page || this.isPageClosedSafe()) {
+      await this.init();
+    }
+    return await listSourcesOnPage(this.page!);
+  }
+
+  /** Delete one source from the notebook. */
+  async removeSource(input: RemoveSourceInput): Promise<RemoveSourceResult> {
+    if (!this.initialized || !this.page || this.isPageClosedSafe()) {
+      await this.init();
+    }
+    return await removeSourceOnPage(this.page!, input);
   }
 
   /**

@@ -88,7 +88,7 @@ async function readCitationStubs(page: Page): Promise<CitationStub[]> {
       (() => {
         const containers = document.querySelectorAll('.to-user-container .message-text-content');
         const scope = containers.length > 0 ? containers[containers.length - 1] : document;
-        const buttons = scope.querySelectorAll('button.citation-marker');
+        const buttons = scope.querySelectorAll('button.citation-marker, button.citation-tooltip-panel');
         const seen = new Set();
         const out = [];
         buttons.forEach((btn) => {
@@ -121,7 +121,7 @@ async function extractExcerpt(page: Page, number: number): Promise<string> {
       (() => {
         const containers = document.querySelectorAll('.to-user-container .message-text-content');
         const scope = containers.length > 0 ? containers[containers.length - 1] : document;
-        const buttons = scope.querySelectorAll('button.citation-marker');
+        const buttons = scope.querySelectorAll('button.citation-marker, button.citation-tooltip-panel');
         for (const btn of buttons) {
           const text = btn.textContent || '';
           const match = text.match(/(\\d+)/);

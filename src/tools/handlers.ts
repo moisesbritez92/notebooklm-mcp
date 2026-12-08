@@ -13,7 +13,7 @@ import type {
   NotebookEntry,
   UpdateNotebookInput,
 } from "../library/types.js";
-import type { AddSourceResult } from "../notebooklm/sources.js";
+import type { AddSourceResult, RemoveSourceResult, SourceEntry } from "../notebooklm/sources.js";
 import type { AudioGenerationResult, DownloadAudioResult } from "../notebooklm/audio.js";
 import { CONFIG, applyBrowserOptions, type BrowserOptions } from "../config.js";
 import { log } from "../utils/logger.js";
@@ -959,7 +959,7 @@ export class ToolHandlers {
    * Handle add_source tool (issue #25).
    */
   async handleAddSource(args: {
-    type: "url" | "text";
+    type: "url" | "text" | "file";
     content: string;
     title?: string;
     session_id?: string;
@@ -994,6 +994,83 @@ export class ToolHandlers {
     } finally {
       Object.assign(CONFIG, originalConfig);
     }
+  }
+
+  /**
+   * Run `fn` against a notebook session with the same targeting and
+   * `show_browser` handling as the other notebook tools.
+   */
+  private async withNotebookSession<T>(
+    toolName: string,
+    args: {
+      session_id?: string;
+      notebook_id?: string;
+      notebook_url?: string;
+      show_browser?: boolean;
+    },
+    fn: (session: Awaited<ReturnType<SessionManager["getOrCreateSession"]>>) => Promise<T>
+  ): Promise<ToolResult<T>> {
+    const originalConfig = { ...CONFIG };
+    if (args.show_browser !== undefined) {
+      Object.assign(CONFIG, applyBrowserOptions(undefined, args.show_browser));
+    }
+    try {
+      const url = await this.resolveNotebookUrl(args.notebook_id, args.notebook_url);
+      const session = await this.sessionManager.getOrCreateSession(
+        args.session_id,
+        url,
+        args.show_browser
+      );
+      return { success: true, data: await fn(session) };
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      log.error(`❌ [TOOL] ${toolName} failed: ${msg}`);
+      return { success: false, error: msg };
+    } finally {
+      Object.assign(CONFIG, originalConfig);
+    }
+  }
+
+  /**
+   * Handle list_sources tool.
+   */
+  async handleListSources(args: {
+    session_id?: string;
+    notebook_id?: string;
+    notebook_url?: string;
+    show_browser?: boolean;
+  }): Promise<ToolResult<{ session_id: string; count: number; sources: SourceEntry[] }>> {
+    log.info(`🔧 [TOOL] list_sources called`);
+    return this.withNotebookSession("list_sources", args, async (session) => {
+      const sources = await session.listSources();
+      return { session_id: session.sessionId, count: sources.length, sources };
+    });
+  }
+
+  /**
+   * Handle remove_source tool.
+   */
+  async handleRemoveSource(args: {
+    title?: string;
+    index?: number;
+    session_id?: string;
+    notebook_id?: string;
+    notebook_url?: string;
+    show_browser?: boolean;
+  }): Promise<ToolResult<{ result: RemoveSourceResult }>> {
+    log.info(
+      `🔧 [TOOL] remove_source called (title=${args.title ?? "-"} index=${args.index ?? "-"})`
+    );
+    if (args.title === undefined && args.index === undefined) {
+      return { success: false, error: "Pass `title` or `index` (see list_sources)." };
+    }
+    const outcome = await this.withNotebookSession("remove_source", args, async (session) => ({
+      result: await session.removeSource({ title: args.title, index: args.index }),
+    }));
+    if (outcome.success && outcome.data && !outcome.data.result.success) {
+      return { success: false, error: outcome.data.result.message, data: outcome.data };
+    }
+    return outcome;
   }
 
   /**

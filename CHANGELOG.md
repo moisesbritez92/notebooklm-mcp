@@ -5,6 +5,36 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **MCP prompts** (`research_topic`, `summarize_notebook`, `fact_check`). The
+  `prompts` capability was declared but unhandled, so clients got "Method not
+  found".
+- **`add_source` type `file`** — upload a local file (absolute path) through
+  the dialog's file chooser. `type=url` also accepts YouTube links.
+- **`list_sources`** and **`remove_source`** tools. Removal locates the row by
+  title (the list re-sorts while loading), verifies the confirmation dialog
+  names the intended source, and refuses ambiguous matches.
+- Unit tests (`npm test`, node:test + tsx) and `npm run typecheck`.
+
+### Fixed
+
+- Selectors for the 2026-12 "Gemini Notebook" layout (`notebook.google.com`):
+  `.add-source-button` / `.submit-button` are now wrappers around the real
+  `<button>`; source types are `button.source-action-button`; the dialog is
+  `mat-dialog-container` (`[role="dialog"]` also matched the emoji picker).
+- Answers no longer start with Gemini's "Thoughts" block, and citations are
+  read from `button.citation-tooltip-panel` (citations were silently empty).
+- Asking the same question twice no longer waits for the full answer timeout:
+  prior answers are diffed as a multiset.
+- Real answers mentioning words like "loading" or "searching" were mistaken
+  for placeholders and timed out; error phrases quoted inside a streaming
+  answer returned it truncated.
+- Prior answers with leaked icon labels were compared unsanitised and
+  mistaken for the new answer.
+
 ## [2.0.0] - 2026-04-30
 
 Major release that closes the issue backlog and replaces the brittle parts of

@@ -71,14 +71,14 @@ Ask a question against a notebook. Reuses an existing browser session when `sess
 
 ## add_source — new in v2
 
-Add a source to a notebook. v2 supports `type=url` (web crawl) and `type=text` (paste). File / YouTube / Drive uploads are not supported.
+Add a source to a notebook: `type=url` (website or YouTube link), `type=text` (paste) or `type=file` (upload a local file — PDF, Markdown, TXT, DOCX, audio, images, …). Google-Drive imports are not supported.
 
 ### Parameters
 
 | Name | Type | Required | Notes |
 |---|---|---|---|
-| `type` | `url` \| `text` | yes | |
-| `content` | string | yes | URL when `type=url`, raw text when `type=text`. |
+| `type` | `url` \| `text` \| `file` | yes | |
+| `content` | string | yes | URL when `type=url`, raw text when `type=text`, absolute file path when `type=file`. |
 | `title` | string | no | Optional display title. NotebookLM picks a default. |
 | `session_id` | string | no | Reuse an existing browser session. |
 | `notebook_id` | string | no | Library notebook ID. |
@@ -111,6 +111,32 @@ Add a source to a notebook. v2 supports `type=url` (web crawl) and `type=text` (
 ```
 
 ---
+
+## list_sources
+
+List the notebook's sources as shown in the sidebar. Read-only.
+
+Accepts `session_id`, `notebook_id`, `notebook_url`, `show_browser`.
+
+```json
+{ "count": 2, "sources": [
+  { "index": 1, "title": "Example Domain", "icon": "", "selected": true },
+  { "index": 2, "title": "paper.pdf", "icon": "picture_as_pdf", "selected": true }
+] }
+```
+
+`title` is the sidebar text (long titles end in "…"). `icon` is the row's Material-Symbols name — empty for web pages. `selected` tells whether the source is included in chat answers. Pasted text and saved notes appear in the same list.
+
+## remove_source
+
+Permanently delete one source. Confirm with the user first.
+
+| Name | Type | Required | Notes |
+|---|---|---|---|
+| `title` | string | one of | Exact title, or a part matching exactly one source. |
+| `index` | number | one of | 1-based position from `list_sources`. With `title`, both must agree. |
+
+Ambiguous or unmatched titles are refused with the candidate list. Before confirming, the tool checks that NotebookLM's "Delete …?" dialog names the intended source, and success means that title is gone from the list.
 
 ## generate_audio — new in v2
 

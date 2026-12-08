@@ -231,11 +231,69 @@ export interface AskOptions {
  * the new turn isn't confused with prior turns in the same session.
  */
 export async function snapshotPriorAnswers(page: Page): Promise<string[]> {
-  return page
-    .locator(Selectors.chat.answerText)
-    .allInnerTexts()
+  return readAnswerTexts(page)
     .then((texts) => texts.map((t) => t.trim()).filter(Boolean))
     .catch(() => []);
+}
+
+/**
+ * Visible text of every answer turn, in DOM order, without Gemini's
+ * reasoning block ("Thoughts") and with citation buttons rewritten as `[N]`
+ * — the marker format `citations.ts` substitutes.
+ *
+ * Walks the live DOM read-only instead of reading `innerText`: the answer
+ * viewer skips rendering off-screen content, so `innerText` of a modified
+ * clone comes back empty. Line breaks follow each element's computed
+ * `display`, which is what `innerText` does too. The walk is iterative —
+ * no named inner functions, which some TS loaders wrap in helpers that do
+ * not exist in the page.
+ */
+export async function readAnswerTexts(page: Page): Promise<string[]> {
+  return page.locator(Selectors.chat.answerText).evaluateAll(
+    (els, sel) =>
+      els.map((root) => {
+        const out: string[] = [];
+        const stack: Array<Node | "\n"> = [root];
+        while (stack.length > 0) {
+          const item = stack.pop()!;
+          if (item === "\n") {
+            out.push("\n");
+            continue;
+          }
+          if (item.nodeType === Node.TEXT_NODE) {
+            out.push((item.textContent || "").replace(/\s+/g, " "));
+            continue;
+          }
+          if (item.nodeType !== Node.ELEMENT_NODE) continue;
+          const el = item as HTMLElement;
+          if (el !== root && el.matches(sel.thinking)) continue;
+          if (el.matches(sel.citation)) {
+            const num = (el.textContent || "").match(/\d+/)?.[0];
+            if (num) out.push(` [${num}]`);
+            continue;
+          }
+          if (el.tagName === "BR") {
+            out.push("\n");
+            continue;
+          }
+          const display = getComputedStyle(el).display;
+          if (display === "none") continue;
+          const isBlock = !display.startsWith("inline") && display !== "contents";
+          if (isBlock) {
+            out.push("\n");
+            stack.push("\n");
+          }
+          for (let i = el.childNodes.length - 1; i >= 0; i--) stack.push(el.childNodes[i]);
+        }
+        return out
+          .join("")
+          .split("\n")
+          .map((line) => line.trim())
+          .filter(Boolean)
+          .join("\n");
+      }),
+    { thinking: Selectors.chat.thinkingBlock, citation: Selectors.citations.button.join(", ") }
+  );
 }
 
 /**
@@ -278,7 +336,13 @@ export async function waitForStableAnswer(
   // prior-answer snapshot must be normalised the same way — otherwise a prior
   // turn with a leaked icon label (a lone "more_vert" line) never matches
   // and is mistaken for the new answer.
-  const ignoreSet = new Set(ignoreTexts.map((t) => sanitizeAnswer(t)).filter(Boolean));
+  //
+  // Counted as a multiset, not a set: asking the same question twice yields
+  // an identical answer, and that second occurrence is the new turn.
+  const priorCounts = new Map<string, number>();
+  for (const t of ignoreTexts.map((t) => sanitizeAnswer(t)).filter(Boolean)) {
+    priorCounts.set(t, (priorCounts.get(t) ?? 0) + 1);
+  }
   // Hard ceiling on poll iterations defends against pathological
   // pollIntervalMs values combined with zombie-page sleep returns (issue #16).
   const maxPolls = Math.max(8, Math.ceil(timeoutMs / Math.max(50, pollIntervalMs)) + 4);
@@ -320,7 +384,7 @@ export async function waitForStableAnswer(
     // there before IS the new turn, regardless of where it sits in the DOM.
     let candidate: string | null = null;
     try {
-      candidate = await readNewAnswer(page, ignoreSet, echoLower);
+      candidate = await readNewAnswer(page, priorCounts, echoLower);
     } catch (err) {
       if (isRecoverable(err)) throw err;
       // Non-fatal extraction blip — try again next tick.
@@ -362,30 +426,38 @@ export async function waitForStableAnswer(
 }
 
 /**
- * Read every visible answer text and return whichever one is genuinely new
- * (absent from `ignoreSet`, and not an echo of the question itself). When
- * more than one qualifies, the last one in DOM order wins — this only
- * happens if multiple turns landed between polls, so "last" is still a
- * reasonable tie-breaker even though it's no longer load-bearing for the
- * common case (see `waitForStableAnswer` for why position alone isn't
- * trusted anymore).
+ * Read every visible answer text and return whichever one is genuinely new:
+ * each prior text is consumed once per occurrence in `priorCounts`, so only
+ * occurrences beyond the snapshot count as new — including a repeat of an
+ * earlier answer. Echoes of the question are skipped. When more than one
+ * qualifies, the last one in DOM order wins — this only happens if multiple
+ * turns landed between polls, so "last" is still a reasonable tie-breaker
+ * even though it's no longer load-bearing for the common case (see
+ * `waitForStableAnswer` for why position alone isn't trusted anymore).
  */
 async function readNewAnswer(
   page: Page,
-  ignoreSet: Set<string>,
+  priorCounts: ReadonlyMap<string, number>,
   echoLower: string
 ): Promise<string | null> {
   let allTexts: string[];
   try {
-    allTexts = await page
-      .locator(Selectors.chat.answerText)
-      .allInnerTexts()
-      .then((texts) => texts.map((t) => sanitizeAnswer(t)).filter(Boolean));
+    allTexts = (await readAnswerTexts(page)).map((t) => sanitizeAnswer(t)).filter(Boolean);
   } catch {
     return null;
   }
 
-  const fresh = allTexts.filter((t) => !ignoreSet.has(t) && t.toLowerCase() !== echoLower);
+  const remaining = new Map(priorCounts);
+  const fresh: string[] = [];
+  for (const t of allTexts) {
+    if (t.toLowerCase() === echoLower) continue;
+    const left = remaining.get(t) ?? 0;
+    if (left > 0) {
+      remaining.set(t, left - 1);
+      continue;
+    }
+    fresh.push(t);
+  }
 
   return fresh.length > 0 ? fresh[fresh.length - 1] : null;
 }
