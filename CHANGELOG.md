@@ -24,7 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `get_studio_output` and `delete_studio_output` cover every Studio output
   (audio, video, slides, infographic, comic, mind map, report, flashcards,
   quiz) with formats and focus instructions. Media is downloaded (`.m4a`,
-  `.mp4`, `.png`, `.pdf`/`.pptx`); reports, flashcards, quizzes and mind maps
+  `.mp4`, `.png`, `.pdf`/`.pptx`, comic `.pdf`); reports, flashcards, quizzes and mind maps
   are returned as markdown plus structured data. Outputs are addressed by
   their artifact id, since the panel re-sorts as outputs finish.
 - `generate_audio` accepts `format` (`deep_dive`, `brief`, `critique`,

@@ -188,7 +188,7 @@ Fetch a ready output by `id`, or by `type` (then the most recent ready one).
 | `video` | `.mp4` file |
 | `infographic` | `.png` file |
 | `slides` | `.pdf` or `.pptx` file |
-| `comic` | file (see CHANGELOG) |
+| `comic` | `.pdf` file |
 | `report` | `markdown` |
 | `flashcards` | `markdown` (front/back) and `data` |
 | `quiz` | `markdown` (options, correct answers ✅, explanations, hints) and `data` |

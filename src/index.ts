@@ -107,11 +107,11 @@ typically queryable within 5–30 seconds after \`add_source\` succeeds.
 ## Studio outputs (async chain — important)
 
 \`generate_studio_output\` creates an audio overview, video, slides,
-infographic, mind map, report, flashcards or quiz. It returns as soon as
+infographic, comic, mind map, report, flashcards or quiz. It returns as soon as
 generation starts, with the output's \`id\`. Poll \`list_studio_outputs\`
 (every ~30 s for audio, video and slides, which take several minutes) until
 that id's \`status\` is \`ready\`, then call \`get_studio_output\`: media
-(audio, video, infographic, slides) is saved into an absolute
+(audio, video, infographic, slides, comic) is saved into an absolute
 \`destination_dir\`; reports, flashcards, quizzes and mind maps come back as
 markdown. \`delete_studio_output\` removes one (confirm with the user first).
 Every generation uses the account's daily quota, so do not generate

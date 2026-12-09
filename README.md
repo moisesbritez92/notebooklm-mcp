@@ -212,7 +212,7 @@ All tools below are registered in v2.0.0 and visible under the `full` profile. S
 | `remove_source` | Delete one source by `title` and/or `index`. Refuses ambiguous matches and checks the confirmation dialog names the right source. Destructive. |
 | `generate_studio_output` | Create a Studio output: `audio`, `video`, `slides`, `infographic`, `comic`, `mind_map`, `report`, `flashcards` or `quiz`, with an optional `format` and focus `instructions`. Returns the output `id` as soon as generation starts. |
 | `list_studio_outputs` | List the notebook's Studio outputs with `id`, `type`, `title` and `status` (`generating` / `ready`). Poll it to follow a generation. |
-| `get_studio_output` | Fetch a ready output by `id` or `type`. Media is saved to `destination_dir` (audio `.m4a`, video `.mp4`, infographic `.png`, slides `.pdf`/`.pptx`); reports, flashcards, quizzes and mind maps are returned as markdown plus structured data. |
+| `get_studio_output` | Fetch a ready output by `id` or `type`. Media is saved to `destination_dir` (audio `.m4a`, video `.mp4`, infographic `.png`, slides `.pdf`/`.pptx`, comic `.pdf`); reports, flashcards, quizzes and mind maps are returned as markdown plus structured data. |
 | `delete_studio_output` | Delete one Studio output by `id`. Destructive. |
 | `generate_audio` / `get_audio_status` / `download_audio` | The original audio-only chain, kept for compatibility. `generate_audio` never creates a second Audio Overview. |
 

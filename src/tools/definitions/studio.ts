@@ -106,7 +106,7 @@ export const getStudioOutputTool: Tool = {
     "Fetch a ready Studio output, chosen by `id` or by `type` (then the most " +
     "recent ready one).\n\n" +
     "  • `audio` (.m4a), `video` (.mp4), `infographic` (.png), `slides` " +
-    "(.pdf, or .pptx with `file_format`): saved into `destination_dir`, " +
+    "(.pdf, or .pptx with `file_format`), `comic` (.pdf): saved into `destination_dir`, " +
     "which is required; the saved path is returned in `result.filePath`.\n" +
     "  • `report`, `flashcards`, `quiz`, `mind_map`: returned as markdown in " +
     "`result.markdown` (flashcards, quiz and mind map also as structured " +

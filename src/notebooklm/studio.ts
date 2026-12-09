@@ -519,6 +519,10 @@ export async function getStudioOutput(
         options.fileFormat === "pptx"
           ? Selectors.studio.menuIcon.downloadPptx
           : Selectors.studio.menuIcon.downloadPdf;
+    } else if (output.type === "comic") {
+      // Comics offer a PDF download only.
+      if (options.fileFormat === "pptx") throw new Error("Comics download as PDF only.");
+      icon = Selectors.studio.menuIcon.downloadPdf;
     } else if (options.fileFormat) {
       throw new Error("`file_format` only applies to slides.");
     }
