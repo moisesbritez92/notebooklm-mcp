@@ -10,30 +10,34 @@
 
 ---
 
+## Paso 0: Instalación desde el fork
+
+Se instala desde el fork https://github.com/moisesbritez92/notebooklm-mcp.
+El paquete `notebooklm-mcp` de npm (`npx notebooklm-mcp`) es la versión
+original sin mantenimiento y no funciona con la interfaz actual de NotebookLM.
+
+```bash
+git clone https://github.com/moisesbritez92/notebooklm-mcp
+cd notebooklm-mcp
+npm install
+```
+
+`npm install` también compila el servidor en `dist/index.js`. Para actualizar:
+`git pull` y `npm install` dentro de la carpeta.
+
+---
+
 ## Paso 1: Autenticación con Google (Requerido)
 
-### Opción A: Línea de Comandos Interactiva
+La autenticación se hace desde el cliente MCP (Claude Code o Cursor), con la
+herramienta `setup_auth`; no hay un comando de terminal para esto.
 
-```bash
-cd C:\Users\moise\Documents\notebooklm-mcp
-npx notebooklm-mcp@latest --show-browser=true
-```
-
-O desde dentro del directorio:
-```bash
-node dist/index.js --show-browser=true
-```
-
-**¿Qué pasa?**
-1. Se abrirá una ventana de Chrome
-2. Verás la página de login de Google
-3. Inicia sesión con tu cuenta de Google que tiene acceso a NotebookLM
-4. Se guardará el perfil de Chrome persistentemente en:
-   - `%APPDATA%\notebooklm-mcp\chrome_profile\`
-
-### Opción B: Desde Claude Code
-
-En Claude Code, cuando uses herramientas del MCP NotebookLM por primera vez, se te pedirá que hagas login.
+1. Registra el servidor en Claude Code (Paso 2)
+2. Pídele a Claude: `Ejecuta setup_auth de NotebookLM`
+3. Se abrirá una ventana de Chrome con el login de Google
+4. Inicia sesión con tu cuenta de Google que tiene acceso a NotebookLM (tienes hasta 10 minutos)
+5. Se guardará el perfil de Chrome persistentemente en:
+   - `%LOCALAPPDATA%\notebooklm-mcp\Data\chrome_profile\`
 
 ---
 
@@ -104,9 +108,14 @@ Tengo un notebook en NotebookLM con el URL: [tu-url-del-notebook]
 | `add_notebook` | Agregar un notebook a la librería |
 | `list_notebooks` | Ver todos los notebooks |
 | `select_notebook` | Establecer un notebook por defecto |
-| `add_source` | Agregar fuentes (URLs o texto) a un notebook |
-| `generate_audio` | Generar Audio Overview |
-| `download_audio` | Descargar Audio Overview |
+| `list_account_notebooks` | Ver todos los notebooks de tu cuenta de NotebookLM |
+| `create_notebook` | Crear un notebook nuevo |
+| `add_source` | Agregar fuentes (URL, YouTube, texto o archivo local) |
+| `list_sources` / `remove_source` | Ver o borrar fuentes de un notebook |
+| `generate_studio_output` | Generar audio, video, presentación, infografía, cómic, mapa mental, informe, tarjetas o cuestionario |
+| `list_studio_outputs` / `get_studio_output` | Ver el estado y descargar o leer lo generado |
+
+La lista completa está en `README.md` (sección Tools).
 
 ---
 
@@ -115,7 +124,7 @@ Tengo un notebook en NotebookLM con el URL: [tu-url-del-notebook]
 Si quieres acceder al MCP mediante HTTP (útil para integraciones externas):
 
 ```bash
-npx notebooklm-mcp@latest --transport http --port 3000
+node dist/index.js --transport http --port 3000
 ```
 
 Luego puedes enviar requests a `http://localhost:3000/mcp`
@@ -124,21 +133,21 @@ Luego puedes enviar requests a `http://localhost:3000/mcp`
 
 ## Configuración del Perfil
 
-El MCP viene con 3 perfiles de herramientas:
+El MCP viene con 3 perfiles de herramientas (comandos de terminal, desde la carpeta del repo):
 
 ### minimal (5 herramientas)
 ```bash
-npx notebooklm-mcp config set profile minimal
+node dist/index.js config set profile minimal
 ```
 
-### standard (9 herramientas)
+### standard (10 herramientas)
 ```bash
-npx notebooklm-mcp config set profile standard
+node dist/index.js config set profile standard
 ```
 
-### full (20 herramientas - por defecto)
+### full (todas las herramientas - por defecto)
 ```bash
-npx notebooklm-mcp config set profile full
+node dist/index.js config set profile full
 ```
 
 ---
@@ -147,8 +156,8 @@ npx notebooklm-mcp config set profile full
 
 | Archivo | Ubicación |
 |---|---|
-| Chrome Profile | `%APPDATA%\notebooklm-mcp\chrome_profile\` |
-| Librería | `%APPDATA%\notebooklm-mcp\Data\library.json` |
+| Chrome Profile | `%LOCALAPPDATA%\notebooklm-mcp\Data\chrome_profile\` |
+| Librería | `%LOCALAPPDATA%\notebooklm-mcp\Data\library.json` |
 | Configuración | `%APPDATA%\notebooklm-mcp\Config\settings.json` |
 | Compilado (dist) | `C:\Users\moise\Documents\notebooklm-mcp\dist\` |
 
@@ -157,24 +166,18 @@ npx notebooklm-mcp config set profile full
 ## Solución de Problemas
 
 ### "No puedo ver el navegador de login"
-- El servidor está en modo headless por defecto
-- Usa `--show-browser=true` para ver la ventana
-- O desde Claude: pasa `show_browser: true` en los argumentos de la herramienta
+- El servidor está en modo headless por defecto; `setup_auth` igual abre una ventana visible
+- Para cualquier otra herramienta, pídele a Claude que pase `show_browser: true`
 
 ### "Error de autenticación"
-```bash
-# Para resetear la autenticación:
-npx notebooklm-mcp re_auth
-```
+Pídele a Claude Code que ejecute `re_auth` (borra la sesión guardada y vuelve a abrir el login).
 
 ### "¿Necesito volverme a loguear cada vez?"
 - NO, el perfil de Chrome se guarda persistentemente
 - La próxima vez que ejecutes el servidor, se reutilizará la autenticación
 
 ### Ver estado de salud del servidor
-```bash
-npx notebooklm-mcp get_health
-```
+Pídele a Claude Code que ejecute `get_health`.
 
 ---
 
@@ -206,7 +209,7 @@ set NOTEBOOKLM_AI_MARKER=false
 
 1. ✅ **COMPLETADO:** Clonar el repositorio
 2. ✅ **COMPLETADO:** Instalar dependencias
-3. ⏳ **TODO:** Ejecutar autenticación interactiva con Google
+3. ⏳ **TODO:** Ejecutar `setup_auth` desde Claude Code
 4. ⏳ **TODO:** Probar en Claude Code
 5. ⏳ **TODO:** (Opcional) Configurar en Cursor
 
@@ -224,8 +227,9 @@ set NOTEBOOKLM_AI_MARKER=false
 
 ## Links Útiles
 
-- **GitHub:** https://github.com/PleasePrompto/notebooklm-mcp
-- **NotebookLM:** https://notebooklm.google.com
+- **GitHub (fork):** https://github.com/moisesbritez92/notebooklm-mcp
+- **Proyecto original (archivado):** https://github.com/PleasePrompto/notebooklm-mcp
+- **NotebookLM:** https://notebook.google.com
 - **MCP Spec:** https://modelcontextprotocol.io/
 
 ---

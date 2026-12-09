@@ -290,7 +290,7 @@ Si quieres menos herramientas (útil si hay límites de tokens):
 
 ```bash
 # Establece el perfil a "minimal" (solo 5 herramientas)
-npx notebooklm-mcp config set profile minimal
+node dist/index.js config set profile minimal   # desde la carpeta del repo
 ```
 
 Herramientas en minimal:
@@ -360,7 +360,7 @@ $env:HEADLESS = "false"
 - **Herramientas detalladas:** `./docs/tools.md`
 - **Configuración:** `./docs/configuration.md`
 - **Troubleshooting:** `./docs/troubleshooting.md`
-- **GitHub:** https://github.com/PleasePrompto/notebooklm-mcp
+- **GitHub (fork):** https://github.com/moisesbritez92/notebooklm-mcp
 
 ---
 
@@ -368,7 +368,7 @@ $env:HEADLESS = "false"
 
 | Problema | Solución |
 |---|---|
-| "No puedo iniciar sesión" | Usa `npx notebooklm-mcp re_auth` |
+| "No puedo iniciar sesión" | Pídele a Claude Code que ejecute `re_auth` |
 | "Error de timeout" | Aumenta `ANSWER_TIMEOUT_MS` |
 | "Demasiadas sesiones" | Cierra sesiones con `close_session` |
 | "No veo las herramientas" | Verifica que Claude Code se reinició después de la configuración |

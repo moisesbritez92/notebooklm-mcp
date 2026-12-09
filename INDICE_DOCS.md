@@ -207,8 +207,8 @@ C:\Users\moise\Documents\notebooklm-mcp\
 - docs/usage-guide.md → Ejemplos
 
 ### Externos
-- GitHub: https://github.com/PleasePrompto/notebooklm-mcp
-- NotebookLM: https://notebooklm.google.com
+- GitHub (fork): https://github.com/moisesbritez92/notebooklm-mcp
+- NotebookLM: https://notebook.google.com
 - Claude Code: https://www.anthropic.com/claude-code
 - Cursor: https://www.cursor.com/
 - MCP: https://modelcontextprotocol.io/
@@ -326,11 +326,11 @@ src/ (código)
 ```
 QUICKSTART.md (5 min)
     ↓
-Ejecuta: npx notebooklm-mcp --show-browser=true
+Instala desde el fork: git clone + npm install
+    ↓
+Abre Claude Code y pide: "Ejecuta setup_auth de NotebookLM"
     ↓
 Login en Google
-    ↓
-Abre Claude Code
     ↓
 Empieza a usar
 ```
@@ -353,11 +353,11 @@ Empieza a usar
 ## 🚀 TL;DR (Muy Corto)
 
 ```
-1. npm install ✅ (ya hecho)
-2. cd C:\Users\moise\Documents\notebooklm-mcp
-3. npx notebooklm-mcp --show-browser=true
-4. Login con Google
-5. Abre Claude Code
+1. git clone https://github.com/moisesbritez92/notebooklm-mcp
+2. cd notebooklm-mcp && npm install
+3. claude mcp add notebooklm -- node C:/ruta/a/notebooklm-mcp/dist/index.js
+4. En Claude Code: "Ejecuta setup_auth de NotebookLM"
+5. Login con Google
 6. Usa el MCP
 7. ¡Felicidades!
 ```
@@ -381,7 +381,7 @@ Si tienes problemas:
 
 1. **Primero:** Revisa troubleshooting en QUICKSTART.md
 2. **Luego:** Revisa docs/troubleshooting.md
-3. **Finalmente:** Abre issue en GitHub: https://github.com/PleasePrompto/notebooklm-mcp/issues
+3. **Finalmente:** Abre issue en GitHub: https://github.com/moisesbritez92/notebooklm-mcp/issues
 
 Con:
 - Tu SO (Windows, Mac, Linux)
@@ -394,10 +394,9 @@ Con:
 ## 🎉 ¡Ahora Sí!
 
 **PRÓXIMO PASO:**
-```powershell
-# Desde PowerShell/CMD:
-cd C:\Users\moise\Documents\notebooklm-mcp
-npx notebooklm-mcp@latest --show-browser=true
+Abre Claude Code y pídele:
+```
+Ejecuta setup_auth de NotebookLM
 ```
 
 Luego abre `QUICKSTART.md` si necesitas ayuda.

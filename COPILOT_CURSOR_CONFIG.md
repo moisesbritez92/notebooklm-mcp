@@ -105,7 +105,7 @@ Workflow:
 
 ```
 1. Ejecuta NotebookLM MCP en modo HTTP:
-   npx notebooklm-mcp --transport http --port 3000
+   node dist/index.js --transport http --port 3000   (desde la carpeta del repo)
 
 2. Crea una función en VS Code que haga requests a http://localhost:3000/mcp
 
@@ -231,7 +231,7 @@ O más natural:
 | "MCP server no conecta" | Verifica que el comando node funciona: `node --version` |
 | "Socket timeout" | Aumenta `BROWSER_TIMEOUT` en variables de entorno |
 | "No veo las herramientas" | Recarga Cursor: `Ctrl + Shift + P` → "Reload Window" |
-| "Error de autenticación" | Ejecuta `npx notebooklm-mcp re_auth` antes |
+| "Error de autenticación" | Pídele al cliente que ejecute la herramienta `re_auth` |
 | "Path incorrecto" | Usa rutas con \\ no / en settings.json en Windows |
 
 ---
@@ -331,8 +331,8 @@ Alternativas:
 - **Cursor Documentation:** https://docs.cursor.com/
 - **MCP in Cursor:** https://docs.cursor.com/context/mcp
 - **Claude API Docs:** https://docs.anthropic.com/
-- **NotebookLM:** https://notebooklm.google.com
-- **Este proyecto:** https://github.com/PleasePrompto/notebooklm-mcp
+- **NotebookLM:** https://notebook.google.com
+- **Este proyecto (fork):** https://github.com/moisesbritez92/notebooklm-mcp
 
 ---
 
@@ -340,7 +340,7 @@ Alternativas:
 
 Si tienes problemas:
 1. Revisa `docs/troubleshooting.md` en este proyecto
-2. Ve a GitHub Issues del proyecto: https://github.com/PleasePrompto/notebooklm-mcp/issues
+2. Ve a GitHub Issues del proyecto: https://github.com/moisesbritez92/notebooklm-mcp/issues
 3. Documenta:
    - Tu sistema operativo
    - Versión de Node.js (`node --version`)

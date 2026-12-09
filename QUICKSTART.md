@@ -7,64 +7,70 @@
 - ✅ Código compilado
 - ✅ Registrado en Claude Code
 
-## ⏳ Próximo Paso: Autenticación (IMPORTANTE)
+## 📦 Instalación (desde el fork)
 
-Necesitas autenticarte con Google UNA SOLA VEZ.
-
-### Opción A: Desde Línea de Comandos
+Este proyecto se instala desde el fork
+https://github.com/moisesbritez92/notebooklm-mcp. El paquete `notebooklm-mcp`
+de npm (`npx notebooklm-mcp`) es la versión original sin mantenimiento y no
+funciona con la interfaz actual de NotebookLM: no lo uses.
 
 ```powershell
-cd C:\Users\moise\Documents\notebooklm-mcp
-npx notebooklm-mcp@latest --show-browser=true
+git clone https://github.com/moisesbritez92/notebooklm-mcp
+cd notebooklm-mcp
+npm install
 ```
 
-**¿Qué verás?**
-1. Se abrirá Chrome
-2. Verás login de Google
-3. Inicia sesión
-4. El servidor mostrará "Ready to receive requests!"
-5. Presiona `Ctrl+C` para cerrar
+`npm install` también compila el servidor en `dist\index.js`.
+
+Registra el servidor en Claude Code (con la ruta absoluta de tu clon):
+
+```powershell
+claude mcp add notebooklm -- node C:/Users/moise/Documents/notebooklm-mcp/dist/index.js
+```
+
+Para actualizar más adelante: `git pull` y `npm install` dentro de la carpeta.
+
+## ⏳ Próximo Paso: Autenticación (IMPORTANTE)
+
+Necesitas autenticarte con Google UNA SOLA VEZ. Se hace desde Claude Code,
+no desde la terminal:
+
+1. Abre Claude Code y pídele: `Ejecuta setup_auth de NotebookLM`
+2. Se abrirá Chrome con el login de Google
+3. Inicia sesión (tienes hasta 10 minutos)
+4. ¡Listo!
 
 **¿Qué pasa después?**
-- Tu autenticación se guarda
+- Tu sesión se guarda en el perfil de Chrome del MCP
 - Próximas veces NO necesitarás volver a loguear
-- Claude Code puede usar el MCP inmediatamente
-
-### Opción B: Desde Claude Code
-
-Simplemente usa Claude Code y cuando intentes usar una herramienta del MCP:
-1. Claude Code intentará iniciar el servidor
-2. Si no hay autenticación, se abrirá una ventana
-3. Completa el login
-4. ¡Listo!
+- Si cambias de cuenta o falla la autenticación, pídele a Claude `re_auth`
 
 ---
 
 ## 🎯 Primeras Pruebas
 
+Las herramientas del MCP (`get_health`, `list_notebooks`, etc.) no son
+comandos de terminal: se las pides a Claude Code en el chat.
+
 ### Test 1: Ver el Estado del Servidor
 
-```powershell
-cd C:\Users\moise\Documents\notebooklm-mcp
-npx notebooklm-mcp get_health
+En Claude Code:
+```
+Usa get_health de NotebookLM
 ```
 
-Debería mostrar:
-```
-✅ Server healthy
-Auth state: authenticated
-Sessions: 0
-Profile: full
-Tools: 20 active
-```
+Debería indicar `authenticated: true`.
 
 ### Test 2: Listar Notebooks (después de autenticar)
 
-```powershell
-npx notebooklm-mcp list_notebooks
+En Claude Code:
+```
+Lista los notebooks de mi cuenta de NotebookLM
 ```
 
-Debería mostrar: `[]` (vacío, o tus notebooks si ya tienes)
+Usa `list_account_notebooks` y muestra todos los notebooks de tu cuenta.
+`list_notebooks` muestra solo los que agregaste a la librería local
+(al principio estará vacía).
 
 ### Test 3: En Claude Code
 
@@ -132,12 +138,14 @@ Luego descárgalo para escuchar.
 
 ## 🔧 Configuración de Perfiles
 
-### Default: Full (20 herramientas)
+Estos comandos se ejecutan en la terminal, desde la carpeta del repo.
+
+### Default: Full (todas las herramientas)
 
 Todas disponibles. Buen balance.
 
 ```bash
-npx notebooklm-mcp config set profile full
+node dist/index.js config set profile full
 ```
 
 ### Ligero: Minimal (5 herramientas)
@@ -145,7 +153,7 @@ npx notebooklm-mcp config set profile full
 Si quieres menos opciones:
 
 ```bash
-npx notebooklm-mcp config set profile minimal
+node dist/index.js config set profile minimal
 ```
 
 Herramientas en minimal:
@@ -162,7 +170,7 @@ Herramientas en minimal:
 | Problema | Fix |
 |---|---|
 | "Cannot find Chrome" | Instala Chrome o usa `set BROWSER_CHANNEL=chromium` |
-| "Auth failed" | Ejecuta `npx notebooklm-mcp re_auth` |
+| "Auth failed" | Pídele a Claude Code que ejecute `re_auth` |
 | "Socket timeout" | Aumenta `set ANSWER_TIMEOUT_MS=1200000` (20 min) |
 | "Too many sessions" | Cierra sesiones antiguas en Claude Code |
 | "MCP no aparece en Claude Code" | Reinicia Claude Code `Ctrl+Shift+J` |
@@ -186,7 +194,7 @@ Herramientas en minimal:
 
 ### Nivel 4: Desarrollador
 - Revisa: **src/** (código fuente)
-- GitHub: https://github.com/PleasePrompto/notebooklm-mcp
+- GitHub: https://github.com/moisesbritez92/notebooklm-mcp
 
 ---
 
@@ -252,7 +260,7 @@ sin perder contexto.
 - ✅ **No se envían** a servidores de terceros
 - ✅ Solo a Google (autenticación estándar)
 - ✅ El MCP es **software libre** (MIT License)
-- ✅ Puedes revisar el código: https://github.com/PleasePrompto/notebooklm-mcp
+- ✅ Puedes revisar el código: https://github.com/moisesbritez92/notebooklm-mcp
 
 ---
 
@@ -274,7 +282,7 @@ sin perder contexto.
 ## 🎯 Checklist Pre-Uso
 
 - [ ] Ejecuté autenticación con Google
-- [ ] Pasé el health check: `npx notebooklm-mcp get_health`
+- [ ] Pasé el health check: pedí `get_health` en Claude Code
 - [ ] Probé en Claude Code
 - [ ] Leí SETUP_GUIDE.md
 - [ ] Leí EJEMPLOS_USO.md
@@ -285,24 +293,28 @@ sin perder contexto.
 
 ## ⚡ Comandos Rápidos
 
+En la terminal (desde la carpeta del repo):
+
 ```powershell
-# Autenticación
-npx notebooklm-mcp --show-browser=true
-
-# Ver estado
-npx notebooklm-mcp get_health
-
-# Listar notebooks
-npx notebooklm-mcp list_notebooks
-
-# Resetear autenticación
-npx notebooklm-mcp re_auth
-
-# Limpiar todo (⚠️ destructivo)
-npx notebooklm-mcp cleanup_data
+# Actualizar el fork
+git pull
+npm install
 
 # Cambiar perfil
-npx notebooklm-mcp config set profile minimal
+node dist/index.js config set profile minimal
+
+# Ver configuración
+node dist/index.js config get
+```
+
+En Claude Code (pídeselo en el chat):
+
+```
+setup_auth      → autenticación (abre Chrome)
+get_health      → ver estado
+list_notebooks  → notebooks de la librería local
+re_auth         → resetear autenticación
+cleanup_data    → limpiar todo (⚠️ destructivo)
 ```
 
 ---
@@ -310,7 +322,7 @@ npx notebooklm-mcp config set profile minimal
 ## 🆘 ¿Problemas?
 
 1. **Revisa:** `docs/troubleshooting.md`
-2. **Busca:** https://github.com/PleasePrompto/notebooklm-mcp/issues
+2. **Busca:** https://github.com/moisesbritez92/notebooklm-mcp/issues
 3. **Reporta:** Incluye:
    - Versión de Node.js
    - SO (Windows, Mac, Linux)
@@ -321,14 +333,13 @@ npx notebooklm-mcp config set profile minimal
 
 ## 🎉 ¡Listo!
 
-Ejecuta esto ahora:
+Abre Claude Code y pídele:
 
-```powershell
-cd C:\Users\moise\Documents\notebooklm-mcp
-npx notebooklm-mcp@latest --show-browser=true
+```
+Ejecuta setup_auth de NotebookLM
 ```
 
-Completa el login y estarás listo para usar el NotebookLM MCP con Claude Code.
+Completa el login en la ventana de Chrome y estarás listo para usar el NotebookLM MCP con Claude Code.
 
 **Tiempo estimado:** 5-10 minutos
 
@@ -338,8 +349,9 @@ Completa el login y estarás listo para usar el NotebookLM MCP con Claude Code.
 
 | Recurso | URL |
 |---------|-----|
-| Este Proyecto | https://github.com/PleasePrompto/notebooklm-mcp |
-| NotebookLM | https://notebooklm.google.com |
+| Este Proyecto | https://github.com/moisesbritez92/notebooklm-mcp |
+| Proyecto original (archivado) | https://github.com/PleasePrompto/notebooklm-mcp |
+| NotebookLM | https://notebook.google.com |
 | Claude Code | https://www.anthropic.com/claude-code |
 | Cursor | https://www.cursor.com/ |
 | MCP Spec | https://modelcontextprotocol.io/ |
