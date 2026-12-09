@@ -9,7 +9,7 @@
  *      `.submit-button`, `.create-artifact-button-container`, …) — these
  *      are Angular component selectors and identical in every locale.
  *
- *   2. **Material-Symbols icon names** (`audio_magic_eraser`, `content_paste`,
+ *   2. **Material-Symbols icon names** (`save_alt`, `content_paste`,
  *      `link`, `upload`, `download`, …) — Google ships them as the literal
  *      text node of `<mat-icon>` in every locale, so they are 100% language-
  *      agnostic. Most stable anchor for icon-driven controls.
@@ -298,108 +298,55 @@ export const Selectors = {
     titleLabel: ".title-label-inner",
   },
 
+  /**
+   * Studio panel (right column). Verified 2026-12 against the "Gemini
+   * Notebook" layout (ES locale). Every anchor is a test id, a data
+   * attribute, a component class or a Material-Symbols icon name, so none
+   * depends on the UI language.
+   */
   studio: {
-    /**
-     * "Audio Overview" entry control. As of the 2026-05 Studio layout this
-     * is a `<div role="button">` with a Material-Symbols `audio_magic_eraser`
-     * icon, NOT a real `<button>`. Icon-anchored selectors fire first.
-     */
-    audioOverviewButton: [
-      // Icon-anchored (language-free) — primary path.
-      '.create-artifact-button-container:has(mat-icon:text-is("audio_magic_eraser"))',
-      '[role="button"]:has(mat-icon:text-is("audio_magic_eraser"))',
-      // Locale-bound aria-labels for the eight major locales.
-      '[role="button"][aria-label*="audio-zusammenfassung" i]',
-      '[role="button"][aria-label*="audio overview" i]',
-      '[role="button"][aria-label*="aperçu audio" i]',
-      '[role="button"][aria-label*="resumen de audio" i]',
-      '[role="button"][aria-label*="panoramica audio" i]',
-      '[role="button"][aria-label*="visão geral de áudio" i]',
-      '[role="button"][aria-label*="audio-overzicht" i]',
-      '[role="button"][aria-label*="音声の概要" i]',
-      '[role="button"][aria-label*="audio" i]',
-      // Legacy <button> fallbacks for older builds.
-      'button:has(mat-icon:text-is("audio_magic_eraser"))',
-      'button[aria-label*="audio overview" i]',
-      'button[aria-label*="audio-zusammenfassung" i]',
-      'button[aria-label*="podcast" i]',
-    ],
-    /**
-     * Generate / Generieren / Générer trigger inside the customise dialog.
-     * Visible-text varies by locale.
-     */
-    generateButton: [
-      'button:has-text("Generate")',
-      'button:has-text("Generieren")',
-      'button:has-text("Générer")',
-      'button:has-text("Generer")',
-      'button:has-text("Generar")',
-      'button:has-text("Genera")',
-      'button:has-text("Gerar")',
-      'button:has-text("Genereren")',
-      'button:has-text("生成")',
-    ],
-    /**
-     * Download trigger. The Studio panel uses an icon-only button with a
-     * `download` Material-Symbols glyph; aria-label is locale-bound.
-     */
-    downloadButton: [
-      // Icon-anchored (language-free) — primary path.
-      'button:has(mat-icon:text-is("download"))',
-      // Locale-bound aria-labels.
-      'button[aria-label*="download" i]',
-      'button[aria-label*="herunterladen" i]',
-      'button[aria-label*="télécharger" i]',
-      'button[aria-label*="descargar" i]',
-      'button[aria-label*="scarica" i]',
-      'button[aria-label*="baixar" i]',
-      'button[aria-label*="downloaden" i]',
-      'button[aria-label*="ダウンロード" i]',
-    ],
-    /**
-     * Completed Audio-Overview tile. Modern NotebookLM does NOT mount a real
-     * `<audio>` element in the DOM; the player is a custom Angular tile
-     * inside `.artifact-library-container > artifact-library-item`. The
-     * play-button (`button.artifact-action-button` with locale-bound
-     * aria-label "Wiedergeben"/"Play"/…) is the most reliable "audio is
-     * ready" signal because it only mounts after generation completes.
-     */
-    audioPlayer: [
-      "artifact-library-item:has(button.artifact-action-button)",
-      ".artifact-library-container artifact-library-item",
-      // Legacy <audio> tag for older builds.
-      "audio",
-      '[role="audio"]',
-    ],
-    /**
-     * Per-tile "Mehr"/"More"/"Plus"/… three-dot button. Opens the menu that
-     * contains the Download item.
-     */
-    audioMoreMenuButton: [
-      'artifact-library-item button:has(mat-icon:text-is("more_vert"))',
-      'artifact-library-item button[aria-label*="mehr" i]',
-      'artifact-library-item button[aria-label*="more" i]',
-      'artifact-library-item button[aria-label*="plus" i]',
-      'artifact-library-item button[aria-label*="más" i]',
-      'artifact-library-item button[aria-label*="altro" i]',
-      'artifact-library-item button[aria-label*="mais" i]',
-      'artifact-library-item button[aria-label*="meer" i]',
-      'artifact-library-item button[aria-label*="その他" i]',
-    ],
-    /**
-     * Download menu-item that surfaces after clicking the three-dot menu.
-     */
-    audioDownloadMenuItem: [
-      '[role="menuitem"]:has(mat-icon:text-is("download"))',
-      '[role="menuitem"]:has-text("Download")',
-      '[role="menuitem"]:has-text("Herunterladen")',
-      '[role="menuitem"]:has-text("Télécharger")',
-      '[role="menuitem"]:has-text("Descargar")',
-      '[role="menuitem"]:has-text("Scarica")',
-      '[role="menuitem"]:has-text("Baixar")',
-      '[role="menuitem"]:has-text("Downloaden")',
-      '[role="menuitem"]:has-text("ダウンロード")',
-    ],
+    /** Expand-panel button shown when the Studio column is collapsed. */
+    expandPanelButton: 'button:has(mat-icon:text-is("dock_to_left"))',
+    /** Create tile; narrow with `[data-artifact-type="…"]` (see studio.ts). */
+    createTile: '[data-testid="create-artifact-tile"]',
+    /** Customisation dialog opened by a create tile. */
+    dialog: "mat-dialog-container",
+    /** Format choices ("Deep dive", "Brief", …), in display order. */
+    dialogFormatRadio: "mat-dialog-container input.mdc-radio__native-control",
+    /** Focus / instructions field. */
+    dialogTextarea: "mat-dialog-container textarea",
+    /** Video: "Customize topic" card that reveals the free-text field. */
+    dialogCustomTopic: "mat-dialog-container button.custom-topic-header",
+    /** Report: template cards (own / briefing / study guide / blog post / suggested…). */
+    dialogTemplateCard: "mat-dialog-container .option-card",
+    dialogTemplateSelect: "button.primary-action-button",
+    dialogTemplateEdit: 'button:has(mat-icon:text-is("edit"))',
+    /** "Generate" button: report dialog uses `.generate-button`, the rest the test id. */
+    dialogGenerate:
+      'mat-dialog-container [data-testid="dialog-action-button"] button, mat-dialog-container .generate-button button',
+    dialogClose: 'mat-dialog-container button:has(mat-icon:text-is("close"))',
+    /** Shown instead of the rows when the notebook has no outputs. */
+    emptyList: '[data-testid="artifact-list-empty"]',
+    /** Generated output row; carries `data-artifact-type` and `data-generating`. */
+    artifactItem: '[data-testid="artifact-item"]',
+    /** Element whose `aria-labelledby` is `artifact-labels-<artifact uuid>`. */
+    artifactIdAnchor: '[aria-labelledby^="artifact-labels-"]',
+    artifactTitle: ".artifact-title",
+    artifactDetails: ".artifact-details",
+    artifactMoreButton: '[data-testid="artifact-more-button"] button',
+    artifactMenu: '[data-testid="artifact-more-menu"]',
+    /** Menu-item icons inside `artifactMenu`. */
+    menuIcon: {
+      download: "save_alt",
+      downloadPdf: "drive_pdf",
+      downloadPptx: "drive_ms_powerpoint",
+      delete: "delete",
+    },
+    confirmButton: 'mat-dialog-container [data-testid="dialog-confirm-button"] button',
+    /** Report viewer on the artifact page. */
+    reportViewer: "labs-tailwind-doc-viewer",
+    /** Flashcards / quiz / mind map render in a sandboxed iframe; data lives here. */
+    appDataRoot: "app-root[data-app-data]",
   },
 
   notebooks: {

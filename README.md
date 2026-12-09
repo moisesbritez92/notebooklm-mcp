@@ -8,7 +8,7 @@
 [![MCP](https://img.shields.io/badge/MCP-Streamable--HTTP-green.svg)](https://modelcontextprotocol.io/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 
-MCP server for Google NotebookLM. It drives a real Chrome via Patchright (stealth + persistent fingerprint) so an agent can chat against a notebook, ingest sources, generate audio overviews, and read DOM-level citations. Two transports are supported: `stdio` (default) and Streamable-HTTP. v2.0.0 is the current line; v1 is no longer supported.
+MCP server for Google NotebookLM. It drives a real Chrome via Patchright (stealth + persistent fingerprint) so an agent can chat against a notebook, ingest sources, generate and fetch Studio outputs (audio and video overviews, slides, reports, flashcards, quizzes, mind maps, infographics), and read DOM-level citations. Two transports are supported: `stdio` (default) and Streamable-HTTP. v2.0.0 is the current line; v1 is no longer supported.
 
 - [Requirements](#requirements--platform-support)
 - [Install](#install)
@@ -209,9 +209,11 @@ All tools below are registered in v2.0.0 and visible under the `full` profile. S
 | `add_source` | Add a source to a notebook: `type=url` (website or YouTube), `type=text` (paste) or `type=file` (local file, absolute path). Returns source counts before/after. |
 | `list_sources` | List a notebook's sources: index, title, type icon, and whether each is included in chat. |
 | `remove_source` | Delete one source by `title` and/or `index`. Refuses ambiguous matches and checks the confirmation dialog names the right source. Destructive. |
-| `generate_audio` | Start an Audio Overview (non-blocking by default). Optional `custom_prompt`, `wait_for_completion`, `timeout_ms`. |
-| `get_audio_status` | Poll Audio Overview state: `not_started`, `in_progress` or `ready`. |
-| `download_audio` | Save the most recent Audio Overview to `destination_dir`. Run `generate_audio` first if none exists. |
+| `generate_studio_output` | Create a Studio output: `audio`, `video`, `slides`, `infographic`, `comic`, `mind_map`, `report`, `flashcards` or `quiz`, with an optional `format` and focus `instructions`. Returns the output `id` as soon as generation starts. |
+| `list_studio_outputs` | List the notebook's Studio outputs with `id`, `type`, `title` and `status` (`generating` / `ready`). Poll it to follow a generation. |
+| `get_studio_output` | Fetch a ready output by `id` or `type`. Media is saved to `destination_dir` (audio `.m4a`, video `.mp4`, infographic `.png`, slides `.pdf`/`.pptx`); reports, flashcards, quizzes and mind maps are returned as markdown plus structured data. |
+| `delete_studio_output` | Delete one Studio output by `id`. Destructive. |
+| `generate_audio` / `get_audio_status` / `download_audio` | The original audio-only chain, kept for compatibility. `generate_audio` never creates a second Audio Overview. |
 
 ### Account notebooks
 

@@ -138,81 +138,75 @@ Permanently delete one source. Confirm with the user first.
 
 Ambiguous or unmatched titles are refused with the candidate list. Before confirming, the tool checks that NotebookLM's "Delete …?" dialog names the intended source, and success means that title is gone from the list.
 
-## generate_audio — new in v2
+## generate_studio_output
 
-Generate a podcast-style Audio Overview for a notebook. Resolves when the audio element is ready.
-
-### Parameters
+Create a Studio output from the notebook's sources. Returns as soon as generation starts.
 
 | Name | Type | Required | Notes |
 |---|---|---|---|
-| `custom_prompt` | string | no | Optional focus prompt. |
-| `timeout_ms` | number | no | Wait ceiling. Default `600000`. |
-| `session_id` | string | no | |
-| `notebook_id` | string | no | |
-| `notebook_url` | string | no | |
+| `type` | string | yes | `audio`, `video`, `slides`, `infographic`, `comic`, `mind_map`, `report`, `flashcards`, `quiz`. |
+| `format` | string | no | See below. Omitted = NotebookLM's default. |
+| `instructions` | string | no | Focus prompt. For a report template it is appended to the template's prompt. |
+| `show_browser` | boolean | no | |
+| `session_id` / `notebook_id` / `notebook_url` | string | no | |
 
-### Example
+| Type | Formats (first is the default) |
+|---|---|
+| `audio` | `deep_dive`, `brief`, `critique`, `debate` |
+| `video` | `short` (9:16), `explainer` (16:9) |
+| `slides` | `detailed`, `presenter` |
+| `report` | `briefing`, `study_guide`, `blog_post`, `custom` (needs `instructions`) |
+| `infographic` | `auto`, `kawaii`, `clay`, `sketch`, `anime`, `editorial`, `instructional`, `bento_grid`, `bricks`, `scientific`, `professional` |
+| `comic` | `default`, `watercolor`, `kawaii`, `fantasy` |
 
 ```json
-{
-  "name": "generate_audio",
-  "arguments": {
-    "custom_prompt": "Focus on the migration strategy",
-    "timeout_ms": 900000
-  }
-}
+{ "name": "generate_studio_output", "arguments": { "type": "audio", "format": "brief", "instructions": "Focus on the migration plan" } }
 ```
 
-### Return shape
+Returns `{ session_id, output: { id, type, title, details, status }, message }`. Mind maps, reports, flashcards and quizzes are usually ready within a minute; audio, video, slides, infographics and comics take several minutes. Every call creates a new output and counts against the account's daily quota.
 
-```jsonc
-{
-  "status": "success",
-  "ready": true,
-  "duration_ms": 412000
-}
-```
+## list_studio_outputs
 
-Pair with `download_audio` to persist the file. Video / Infographic / Slides are not in v2.0.0.
+List the notebook's Studio outputs, most recently finished first. Read-only. Optional `type` filter.
 
----
+Each entry: `id`, `type` (`unknown` for kinds this server does not know yet, with the raw `typeCode`), `title`, `details` (subtitle as shown, UI language) and `status` (`generating` or `ready`). Poll it to follow a generation.
 
-## download_audio — new in v2
+## get_studio_output
 
-Download the most recent Audio Overview to disk.
-
-### Parameters
+Fetch a ready output by `id`, or by `type` (then the most recent ready one).
 
 | Name | Type | Required | Notes |
 |---|---|---|---|
-| `destination_dir` | string | yes | Absolute directory. Created if missing. |
-| `session_id` | string | no | |
-| `notebook_id` | string | no | |
-| `notebook_url` | string | no | |
+| `id` | string | one of | From `list_studio_outputs`; an artifact URL also works. |
+| `type` | string | one of | |
+| `destination_dir` | string | for media | Absolute directory, created if missing. |
+| `file_format` | string | no | Slides only: `pdf` (default) or `pptx`. |
 
-### Example
+| Type | Result |
+|---|---|
+| `audio` | `.m4a` file |
+| `video` | `.mp4` file |
+| `infographic` | `.png` file |
+| `slides` | `.pdf` or `.pptx` file |
+| `comic` | file (see CHANGELOG) |
+| `report` | `markdown` |
+| `flashcards` | `markdown` (front/back) and `data` |
+| `quiz` | `markdown` (options, correct answers ✅, explanations, hints) and `data` |
+| `mind_map` | `markdown` (nested list) and `data` (tree) |
 
-```json
-{
-  "name": "download_audio",
-  "arguments": {
-    "destination_dir": "/Users/me/Downloads/notebooklm"
-  }
-}
-```
+Files never overwrite: an existing name gets a ` (1)` suffix. For text kinds, `destination_dir` also saves the markdown as a `.md` file. A still-generating output returns `status: "generating"` only.
 
-### Return shape
+## delete_studio_output
 
-```jsonc
-{
-  "status": "success",
-  "file_path": "/Users/me/Downloads/notebooklm/overview-2026-04-30.wav",
-  "size_bytes": 9_412_000
-}
-```
+Permanently delete one output by `id`. Destructive; confirm with the user first. Success means the output is gone from the list.
 
-Run `generate_audio` first if no Audio Overview exists yet.
+## generate_audio / get_audio_status / download_audio
+
+The original audio-only chain, now built on the Studio tools.
+
+- `generate_audio` (`custom_prompt`, `format`, `wait_for_completion`, `timeout_ms` default 900000): returns `status` `started`, `in_progress` (one is already generating) or `ready` with `alreadyExisted: true`. It never creates a second Audio Overview; use `generate_studio_output` for that.
+- `get_audio_status`: `not_started`, `in_progress` or `ready`, with `artifactId` and `title`.
+- `download_audio` (`destination_dir`): saves the most recent ready Audio Overview as `.m4a`; returns `{ success, filePath, bytes }`.
 
 ---
 

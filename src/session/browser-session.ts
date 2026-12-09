@@ -541,6 +541,17 @@ export class BrowserSession {
   }
 
   /**
+   * Run `fn` against this session's notebook page (initialising it first if
+   * needed). Used by the Studio tools, which need the page itself.
+   */
+  async withNotebookPage<T>(fn: (page: Page) => Promise<T>): Promise<T> {
+    if (!this.initialized || !this.page || this.isPageClosedSafe()) {
+      await this.init();
+    }
+    return await fn(this.page!);
+  }
+
+  /**
    * Generate an Audio Overview for the active notebook (issue #11).
    */
   async generateAudio(options: GenerateAudioOptions = {}): Promise<AudioGenerationResult> {

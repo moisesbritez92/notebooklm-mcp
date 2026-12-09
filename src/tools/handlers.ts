@@ -22,6 +22,17 @@ import {
 import type { AddSourceResult, RemoveSourceResult, SourceEntry } from "../notebooklm/sources.js";
 import type { Page } from "patchright";
 import type { AudioGenerationResult, DownloadAudioResult } from "../notebooklm/audio.js";
+import {
+  deleteStudioOutput,
+  generateStudioOutput,
+  getStudioOutput,
+  listStudioOutputs,
+  STUDIO_OUTPUT_TYPES,
+  type DeleteStudioResult,
+  type StudioOutput,
+  type StudioOutputContent,
+  type StudioOutputType,
+} from "../notebooklm/studio.js";
 import { CONFIG, applyBrowserOptions, type BrowserOptions } from "../config.js";
 import { log } from "../utils/logger.js";
 import type { AskQuestionResult, ToolResult, ProgressCallback } from "../types.js";
@@ -108,6 +119,9 @@ export class ToolHandlers {
 
         resolvedNotebookUrl = notebook.url;
         log.info(`  Resolved notebook: ${notebook.name}`);
+      } else if (!resolvedNotebookUrl && session_id && this.sessionManager.getSession(session_id)) {
+        // Follow-up on a live session: stay on that session's notebook.
+        resolvedNotebookUrl = this.sessionManager.getSession(session_id)!.notebookUrl;
       } else if (!resolvedNotebookUrl) {
         const active = this.library.getActiveNotebook();
         if (active) {
@@ -950,7 +964,8 @@ export class ToolHandlers {
    */
   private async resolveNotebookUrl(
     notebookId?: string,
-    notebookUrl?: string
+    notebookUrl?: string,
+    sessionId?: string
   ): Promise<string | undefined> {
     if (notebookUrl) return notebookUrl;
     if (notebookId) {
@@ -958,6 +973,10 @@ export class ToolHandlers {
       if (!nb) throw new Error(`Notebook not found in library: ${notebookId}`);
       return nb.url;
     }
+    // A live session keeps its own notebook; falling through to the active
+    // notebook would silently move the session to a different notebook.
+    const live = sessionId ? this.sessionManager.getSession(sessionId) : null;
+    if (live) return live.notebookUrl;
     const active = this.library.getActiveNotebook();
     return active?.url;
   }
@@ -982,7 +1001,11 @@ export class ToolHandlers {
     }
     const overrideHeadless = args.show_browser === undefined ? undefined : args.show_browser;
     try {
-      const url = await this.resolveNotebookUrl(args.notebook_id, args.notebook_url);
+      const url = await this.resolveNotebookUrl(
+        args.notebook_id,
+        args.notebook_url,
+        args.session_id
+      );
       const session = await this.sessionManager.getOrCreateSession(
         args.session_id,
         url,
@@ -1022,7 +1045,11 @@ export class ToolHandlers {
       Object.assign(CONFIG, applyBrowserOptions(undefined, args.show_browser));
     }
     try {
-      const url = await this.resolveNotebookUrl(args.notebook_id, args.notebook_url);
+      const url = await this.resolveNotebookUrl(
+        args.notebook_id,
+        args.notebook_url,
+        args.session_id
+      );
       const session = await this.sessionManager.getOrCreateSession(
         args.session_id,
         url,
@@ -1149,6 +1176,7 @@ export class ToolHandlers {
    */
   async handleGenerateAudio(args: {
     custom_prompt?: string;
+    format?: string;
     timeout_ms?: number;
     wait_for_completion?: boolean;
     session_id?: string;
@@ -1163,7 +1191,11 @@ export class ToolHandlers {
     }
     const overrideHeadless = args.show_browser === undefined ? undefined : args.show_browser;
     try {
-      const url = await this.resolveNotebookUrl(args.notebook_id, args.notebook_url);
+      const url = await this.resolveNotebookUrl(
+        args.notebook_id,
+        args.notebook_url,
+        args.session_id
+      );
       const session = await this.sessionManager.getOrCreateSession(
         args.session_id,
         url,
@@ -1171,6 +1203,7 @@ export class ToolHandlers {
       );
       const result = await session.generateAudio({
         customPrompt: args.custom_prompt,
+        format: args.format,
         timeoutMs: args.timeout_ms,
         waitForCompletion: args.wait_for_completion ?? false,
       });
@@ -1204,7 +1237,11 @@ export class ToolHandlers {
     }
     const overrideHeadless = args.show_browser === undefined ? undefined : args.show_browser;
     try {
-      const url = await this.resolveNotebookUrl(args.notebook_id, args.notebook_url);
+      const url = await this.resolveNotebookUrl(
+        args.notebook_id,
+        args.notebook_url,
+        args.session_id
+      );
       const session = await this.sessionManager.getOrCreateSession(
         args.session_id,
         url,
@@ -1238,7 +1275,11 @@ export class ToolHandlers {
     }
     const overrideHeadless = args.show_browser === undefined ? undefined : args.show_browser;
     try {
-      const url = await this.resolveNotebookUrl(args.notebook_id, args.notebook_url);
+      const url = await this.resolveNotebookUrl(
+        args.notebook_id,
+        args.notebook_url,
+        args.session_id
+      );
       const session = await this.sessionManager.getOrCreateSession(
         args.session_id,
         url,
@@ -1253,6 +1294,149 @@ export class ToolHandlers {
     } finally {
       Object.assign(CONFIG, originalConfig);
     }
+  }
+
+  /** Validate a Studio output type argument. */
+  private static parseStudioType(value: unknown, required: boolean): StudioOutputType | undefined {
+    if (value === undefined || value === null || value === "") {
+      if (required)
+        throw new Error(`\`type\` is required: one of ${STUDIO_OUTPUT_TYPES.join(", ")}.`);
+      return undefined;
+    }
+    if (!(STUDIO_OUTPUT_TYPES as readonly string[]).includes(String(value))) {
+      throw new Error(`Unknown type "${value}". Valid types: ${STUDIO_OUTPUT_TYPES.join(", ")}.`);
+    }
+    return value as StudioOutputType;
+  }
+
+  /**
+   * Handle generate_studio_output tool.
+   */
+  async handleGenerateStudioOutput(args: {
+    type: string;
+    format?: string;
+    instructions?: string;
+    session_id?: string;
+    notebook_id?: string;
+    notebook_url?: string;
+    show_browser?: boolean;
+  }): Promise<ToolResult<{ session_id: string; output: StudioOutput; message: string }>> {
+    log.info(
+      `🔧 [TOOL] generate_studio_output called (type=${args.type} format=${args.format ?? "-"})`
+    );
+    let type: StudioOutputType;
+    try {
+      type = ToolHandlers.parseStudioType(args.type, true)!;
+    } catch (error) {
+      return { success: false, error: (error as Error).message };
+    }
+    return this.withNotebookSession("generate_studio_output", args, async (session) => {
+      const { output } = await session.withNotebookPage((page) =>
+        generateStudioOutput(page, { type, format: args.format, instructions: args.instructions })
+      );
+      return {
+        session_id: session.sessionId,
+        output,
+        message:
+          output.status === "ready"
+            ? "Ready. Fetch it with get_studio_output."
+            : "Generation started. Poll list_studio_outputs until its status is ready " +
+              "(mind maps and reports take seconds; audio, video and slides several minutes), " +
+              "then call get_studio_output with this id.",
+      };
+    });
+  }
+
+  /**
+   * Handle list_studio_outputs tool.
+   */
+  async handleListStudioOutputs(args: {
+    type?: string;
+    session_id?: string;
+    notebook_id?: string;
+    notebook_url?: string;
+    show_browser?: boolean;
+  }): Promise<ToolResult<{ session_id: string; count: number; outputs: StudioOutput[] }>> {
+    log.info(`🔧 [TOOL] list_studio_outputs called`);
+    let type: StudioOutputType | undefined;
+    try {
+      type = ToolHandlers.parseStudioType(args.type, false);
+    } catch (error) {
+      return { success: false, error: (error as Error).message };
+    }
+    return this.withNotebookSession("list_studio_outputs", args, async (session) => {
+      const all = await session.withNotebookPage((page) => listStudioOutputs(page));
+      const outputs = type ? all.filter((o) => o.type === type) : all;
+      return { session_id: session.sessionId, count: outputs.length, outputs };
+    });
+  }
+
+  /**
+   * Handle get_studio_output tool.
+   */
+  async handleGetStudioOutput(args: {
+    id?: string;
+    type?: string;
+    destination_dir?: string;
+    file_format?: string;
+    session_id?: string;
+    notebook_id?: string;
+    notebook_url?: string;
+    show_browser?: boolean;
+  }): Promise<ToolResult<{ session_id: string; result: StudioOutputContent }>> {
+    log.info(`🔧 [TOOL] get_studio_output called (id=${args.id ?? "-"} type=${args.type ?? "-"})`);
+    let type: StudioOutputType | undefined;
+    try {
+      type = ToolHandlers.parseStudioType(args.type, false);
+      if (!args.id && !type) throw new Error("Pass `id` (from list_studio_outputs) or `type`.");
+      if (
+        args.file_format !== undefined &&
+        args.file_format !== "pdf" &&
+        args.file_format !== "pptx"
+      ) {
+        throw new Error('`file_format` must be "pdf" or "pptx".');
+      }
+    } catch (error) {
+      return { success: false, error: (error as Error).message };
+    }
+    return this.withNotebookSession("get_studio_output", args, async (session) => ({
+      session_id: session.sessionId,
+      result: await session.withNotebookPage((page) =>
+        getStudioOutput(page, {
+          id: args.id,
+          type,
+          destinationDir: args.destination_dir,
+          fileFormat: args.file_format as "pdf" | "pptx" | undefined,
+        })
+      ),
+    }));
+  }
+
+  /**
+   * Handle delete_studio_output tool.
+   */
+  async handleDeleteStudioOutput(args: {
+    id: string;
+    session_id?: string;
+    notebook_id?: string;
+    notebook_url?: string;
+    show_browser?: boolean;
+  }): Promise<ToolResult<{ result: DeleteStudioResult }>> {
+    log.info(`🔧 [TOOL] delete_studio_output called (id=${args.id})`);
+    if (!args.id || !String(args.id).trim()) {
+      return { success: false, error: "Pass the `id` of the output (see list_studio_outputs)." };
+    }
+    const outcome = await this.withNotebookSession(
+      "delete_studio_output",
+      args,
+      async (session) => ({
+        result: await session.withNotebookPage((page) => deleteStudioOutput(page, args.id)),
+      })
+    );
+    if (outcome.success && outcome.data && !outcome.data.result.success) {
+      return { success: false, error: outcome.data.result.message, data: outcome.data };
+    }
+    return outcome;
   }
 
   /**

@@ -20,9 +20,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`list_sources`** and **`remove_source`** tools. Removal locates the row by
   title (the list re-sorts while loading), verifies the confirmation dialog
   names the intended source, and refuses ambiguous matches.
+- **Studio tools**: `generate_studio_output`, `list_studio_outputs`,
+  `get_studio_output` and `delete_studio_output` cover every Studio output
+  (audio, video, slides, infographic, comic, mind map, report, flashcards,
+  quiz) with formats and focus instructions. Media is downloaded (`.m4a`,
+  `.mp4`, `.png`, `.pdf`/`.pptx`); reports, flashcards, quizzes and mind maps
+  are returned as markdown plus structured data. Outputs are addressed by
+  their artifact id, since the panel re-sorts as outputs finish.
+- `generate_audio` accepts `format` (`deep_dive`, `brief`, `critique`,
+  `debate`) and returns the audio's `artifactId`.
 - Unit tests (`npm test`, node:test + tsx) and `npm run typecheck`.
 
 ### Fixed
+
+- Audio tools on the 2026-12 layout: clicking the Audio Overview tile now
+  opens a customisation dialog, so `generate_audio` reported `started`
+  without generating anything; any finished Studio output (e.g. flashcards)
+  counted as a ready audio; the download menu icon is now `save_alt`. The
+  audio tools are rebuilt on the Studio module.
+- A `session_id` without `notebook_id`/`notebook_url` moved the live session
+  to the library's active notebook, so follow-up calls (including
+  `remove_source`) could act on a different notebook. The session now keeps
+  its own notebook.
 
 - Selectors for the 2026-12 "Gemini Notebook" layout (`notebook.google.com`):
   `.add-source-button` / `.submit-button` are now wrappers around the real

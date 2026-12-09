@@ -8,7 +8,7 @@
 
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 
-const sharedNotebookTargeting = {
+export const sharedNotebookTargeting = {
   session_id: {
     type: "string",
     description:
@@ -107,10 +107,11 @@ export const generateAudioTool: Tool = {
     "  1. `generate_audio` → returns immediately\n" +
     "  2. Poll `get_audio_status` every ~30 s\n" +
     "  3. When status is `ready`, call `download_audio`\n\n" +
-    "Pass `wait_for_completion: true` for legacy synchronous behaviour " +
-    "(blocks for up to `timeout_ms`). Audio Overview is the only Studio " +
-    "output exposed in v2.0 (Video / Mindmap / Quiz / Infographic / " +
-    "Datatable / Presentation are NotebookLM features but not yet wrapped).",
+    "Pass `wait_for_completion: true` to block until the audio is ready " +
+    "(up to `timeout_ms`). This tool never creates a second Audio Overview; " +
+    'use `generate_studio_output` with `type: "audio"` for that, and for ' +
+    "the other Studio outputs (video, slides, infographic, mind map, report, " +
+    "flashcards, quiz).",
   inputSchema: {
     type: "object",
     properties: {
@@ -118,8 +119,14 @@ export const generateAudioTool: Tool = {
         type: "string",
         description:
           'Optional focus prompt for the Audio Overview, e.g. "Focus on the ' +
-          'API authentication flow and skip pricing". Passed into the ' +
-          'NotebookLM "Customize" sub-dialog before generation starts.',
+          'API authentication flow and skip pricing". Typed into the ' +
+          "customisation dialog before generation starts.",
+      },
+      format: {
+        type: "string",
+        enum: ["deep_dive", "brief", "critique", "debate"],
+        description:
+          "Audio style: `deep_dive` (two hosts, default), `brief`, `critique` or `debate`.",
       },
       wait_for_completion: {
         type: "boolean",
@@ -132,7 +139,7 @@ export const generateAudioTool: Tool = {
         type: "number",
         description:
           "Only relevant when `wait_for_completion=true`. Maximum wait for " +
-          "the audio tile to appear. Default 600 000 (10 min).",
+          "the audio to be ready. Default 900 000 (15 min).",
       },
       show_browser: {
         type: "boolean",

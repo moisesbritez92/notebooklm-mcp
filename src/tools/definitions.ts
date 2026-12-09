@@ -12,6 +12,7 @@ import { sessionManagementTools } from "./definitions/session-management.js";
 import { systemTools } from "./definitions/system.js";
 import { sourceTools } from "./definitions/sources.js";
 import { accountNotebookTools } from "./definitions/account-notebooks.js";
+import { studioTools } from "./definitions/studio.js";
 
 /**
  * Build Tool Definitions with NotebookLibrary context
@@ -30,5 +31,6 @@ export function buildToolDefinitions(library: NotebookLibrary): Tool[] {
     ...sessionManagementTools,
     ...systemTools,
     ...sourceTools,
+    ...studioTools,
   ];
 }
