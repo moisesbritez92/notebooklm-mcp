@@ -1,9 +1,10 @@
-> [!WARNING]
-> **This project is no longer maintained.** As of September 2026 the repository is archived: no updates, bug fixes or support. The npm package will not receive further releases. It may stop working when the upstream services change. Feel free to fork.
+> [!NOTE]
+> Fork of [PleasePrompto/notebooklm-mcp](https://github.com/PleasePrompto/notebooklm-mcp), which was archived in September 2026. This fork follows NotebookLM's 2026-12 "Gemini Notebook" layout and adds Studio outputs, source management and account notebooks; see the [CHANGELOG](./CHANGELOG.md).
+>
+> The `notebooklm-mcp` package on npm (`npx notebooklm-mcp@latest` below) is the original, unmaintained release without these changes. To use this fork, install it [from source](#from-source).
 
 # NotebookLM MCP Server
 
-[![npm](https://img.shields.io/npm/v/notebooklm-mcp.svg)](https://www.npmjs.com/package/notebooklm-mcp)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-blue.svg)](https://www.typescriptlang.org/)
 [![MCP](https://img.shields.io/badge/MCP-Streamable--HTTP-green.svg)](https://modelcontextprotocol.io/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
@@ -44,12 +45,12 @@ MCP server for Google NotebookLM. It drives a real Chrome via Patchright (stealt
 npx notebooklm-mcp@latest
 ```
 
-This is the recommended path for end users. `npx` keeps the binary cached and self-updates on `@latest`.
+This installs the original, unmaintained npm release, which does not include this fork's changes; use [From source](#from-source) for the fork.
 
 ### From source
 
 ```bash
-git clone https://github.com/PleasePrompto/notebooklm-mcp
+git clone https://github.com/moisesbritez92/notebooklm-mcp
 cd notebooklm-mcp
 npm install
 npm run build
